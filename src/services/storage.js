@@ -162,8 +162,32 @@ function presignGet({ host, path: p, accessKeyId, secretAccessKey, region, expir
 
 // Turns a stored private-bucket URL into a signed, expiring one. Local /media
 // paths and already-public URLs are returned unchanged.
+// Files kept on the server's own disk (only when cloud storage is not connected) are also private:
+// the link carries an expiry time and a signature, and /media refuses anything else.
+const LOCAL_TTL = 6 * 3600;
+const localSig = (p, exp) => require('crypto').createHmac('sha256', process.env.JWT_SECRET || 'praman-local-media').update(p + '|' + exp).digest('hex').slice(0, 40);
+function signLocal(fileUrl) {
+  const p = String(fileUrl).split('?')[0];
+  const exp = Math.floor(Date.now() / 1000) + LOCAL_TTL;
+  return `${p}?e=${exp}&s=${localSig(p, exp)}`;
+}
+function localLinkOk(pathname, e, s) {
+  const exp = parseInt(e, 10);
+  if (!exp || exp < Date.now() / 1000 || typeof s !== 'string' || s.length !== 40) return false;
+  const want = localSig(pathname, exp);
+  try { return require('crypto').timingSafeEqual(Buffer.from(want), Buffer.from(s)); } catch { return false; }
+}
+// Where a /media/... link lives on disk; null if it tries to step outside the media folder.
+function localPath(fileUrl) {
+  const rel = decodeURIComponent(String(fileUrl).split('?')[0]).replace(/^\/media\//, '');
+  const full = path.resolve(mediaDir, rel);
+  return full.startsWith(path.resolve(mediaDir) + path.sep) ? full : null;
+}
+
 async function signedUrl(fileUrl) {
-  if (!fileUrl || fileUrl.startsWith('/')) return fileUrl;
+  if (!fileUrl) return fileUrl;
+  if (fileUrl.startsWith('/media/')) return signLocal(fileUrl);
+  if (fileUrl.startsWith('/')) return fileUrl;
   const cfg = await getS3Config();
   if (!cfg) return fileUrl;
   const prefix = `${cfg.endpoint.replace(/\/$/, '')}/${cfg.bucket}/`;
@@ -176,8 +200,6 @@ async function signedUrl(fileUrl) {
 }
 
 async function signEvidenceList(list) {
-  const cfg = await getS3Config();
-  if (!cfg) return list;
   return Promise.all(list.map(async e => (e.fileUrl ? { ...e, fileUrl: await signedUrl(e.fileUrl) } : e)));
 }
 
@@ -254,10 +276,10 @@ async function deleteFile(fileUrl) {
 // Reads a stored file back (backups, restore). Local /media paths and private-bucket URLs.
 async function readFile(fileUrl) {
   if (!fileUrl) throw new Error('No file');
-  if (fileUrl.startsWith('/media/')) return fs.promises.readFile(path.join(mediaDir, fileUrl.slice('/media/'.length)));
+  if (fileUrl.startsWith('/media/')) { const lp = localPath(fileUrl); if (!lp) throw new Error('Bad file path'); return fs.promises.readFile(lp); }
   const r = await fetch(await signedUrl(fileUrl), { signal: AbortSignal.timeout(60000) });
   if (!r.ok) throw new Error(`Storage download failed: ${r.status}`);
   return Buffer.from(await r.arrayBuffer());
 }
 
-module.exports = { readFile, deleteFile, moveFile, saveFileFromPath, saveFile, isS3Configured, mediaDir, signedUrl, signEvidenceList, presignGet };
+module.exports = { readFile, deleteFile, moveFile, saveFileFromPath, saveFile, isS3Configured, mediaDir, signedUrl, signEvidenceList, presignGet, localLinkOk, localPath };

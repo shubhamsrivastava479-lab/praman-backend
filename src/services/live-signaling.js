@@ -18,6 +18,7 @@ function attach(io) {
         if (jwt) {
           let user;
           try { user = verifyToken(jwt); } catch { return reply({ error: 'Please log in again.' }); }
+          if (require('../middleware/auth').accountProblem(user)) return reply({ error: 'Please log in again.' });
           if (user.vendorRootId !== c.vendorId) return reply({ error: 'This case belongs to another firm.' });
           role = 'executive'; who = user.email || 'agent';
         }

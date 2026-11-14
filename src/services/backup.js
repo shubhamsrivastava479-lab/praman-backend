@@ -17,12 +17,51 @@ const day = (d = new Date()) => new Date(d.getTime() + 5.5 * 3600e3).toISOString
 
 const counts = data => Object.fromEntries(Object.entries(data).filter(([k]) => !SKIP.has(k)).map(([k, v]) => [k, Array.isArray(v) ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : 0)]));
 
+// Backups hold personal data and login records, so the file itself is locked (AES-256-GCM) before it is
+// stored. The key comes from BACKUP_KEY (or JWT_SECRET if that is not set): keep that value safe, a backup
+// cannot be opened without it. Older backups made before this are still read as they are.
+const crypto = require('crypto');
+const MAGIC = Buffer.from('PRMENC1');
+const keyOf = () => { const k = process.env.BACKUP_KEY || process.env.JWT_SECRET; return k ? crypto.createHash('sha256').update('praman-backup|' + k).digest() : null; };
+function lock(buf) {
+  const key = keyOf();
+  if (!key) return buf;
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const enc = Buffer.concat([c.update(buf), c.final()]);
+  return Buffer.concat([MAGIC, iv, c.getAuthTag(), enc]);
+}
+function unlock(buf) {
+  if (buf.length < MAGIC.length + 28 || !buf.subarray(0, MAGIC.length).equals(MAGIC)) return buf;   // an older, unlocked backup
+  const key = keyOf();
+  if (!key) throw new Error('This backup is locked and the key (BACKUP_KEY or JWT_SECRET) is not set.');
+  const iv = buf.subarray(MAGIC.length, MAGIC.length + 12), tag = buf.subarray(MAGIC.length + 12, MAGIC.length + 28);
+  const d = crypto.createDecipheriv('aes-256-gcm', key, iv); d.setAuthTag(tag);
+  try { return Buffer.concat([d.update(buf.subarray(MAGIC.length + 28)), d.final()]); }
+  catch { throw new Error('This backup cannot be opened: the key (BACKUP_KEY / JWT_SECRET) is different from when it was made, or the file was changed.'); }
+}
+
 function snapshot() {
   const data = {};
   for (const [k, v] of Object.entries(db.data)) if (!SKIP.has(k)) data[k] = v;
   const body = { app: 'praman', version: 1, at: new Date().toISOString(), counts: counts(data), data };
-  return { buf: zlib.gzipSync(Buffer.from(JSON.stringify(body))), counts: body.counts };
+  return { buf: lock(zlib.gzipSync(Buffer.from(JSON.stringify(body)))), counts: body.counts };
 }
+
+// A copy of the data for people to download: everything that works as a key or a password is removed
+// (password records, two-step secrets, WhatsApp / API / storage keys, case links). It is for reading
+// and analysis; restoring is done from the locked automatic backups.
+const SECRET_KEY = /^(passwordHash|totpSecret|totpPending|token|appSecret|webhookSecret|apiKeyHash|selfToken|shareToken|secretAccessKey|accessKeyId|key)$|(ApiKey|KeySecret|Secret|Password|AccessKey)$/;
+function redact(value, inSettings = false) {
+  if (Array.isArray(value)) return value.map(v => redact(v, inSettings));
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    const secret = SECRET_KEY.test(k) || (inSettings && typeof v === 'string' && /key|secret|token|password/i.test(k));
+    out[k] = secret ? (v ? '[removed]' : v) : redact(v, inSettings || k === 'platformSettings' || k === 'integration');
+  }
+  return out;
+}
+const safeExport = () => redact(Object.fromEntries(Object.entries(db.data).filter(([k]) => k !== 'backupLog')));
 
 async function run({ now = new Date(), label = '' } = {}) {
   const { buf, counts: cnt } = snapshot();
@@ -41,7 +80,7 @@ async function run({ now = new Date(), label = '' } = {}) {
 }
 
 async function load(entry) {
-  const raw = zlib.gunzipSync(await storage.readFile(entry.url));
+  const raw = zlib.gunzipSync(unlock(await storage.readFile(entry.url)));
   const body = JSON.parse(raw.toString('utf8'));
   if (!body || body.app !== 'praman' || !body.data || typeof body.data !== 'object') throw new Error('This file is not a Praman backup.');
   return body;
@@ -76,4 +115,4 @@ async function tick(now = new Date()) {
   return { made: true, id: e.id };
 }
 
-module.exports = { run, verify, restore, tick, snapshot, counts };
+module.exports = { run, verify, restore, tick, snapshot, counts, safeExport, redact, lock, unlock };

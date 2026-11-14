@@ -10,7 +10,7 @@ function verifySubscription(query) {
   const mode = query['hub.mode'];
   const token = query['hub.verify_token'];
   const challenge = query['hub.challenge'];
-  if (mode === 'subscribe' && token === process.env.WHATSAPP_VERIFY_TOKEN) {
+  if (mode === 'subscribe' && process.env.WHATSAPP_VERIFY_TOKEN && token === process.env.WHATSAPP_VERIFY_TOKEN) {
     return challenge;
   }
   return null;
@@ -20,8 +20,11 @@ function verifySubscription(query) {
 // Which vendor's secret to use is determined by phone_number_id in the
 // payload — see routes/whatsapp.js for how this is looked up before calling.
 function isValidSignature(rawBody, signatureHeader, appSecret) {
-  if (!appSecret) return true; // vendor hasn't set an app secret yet (dev-only leniency)
-  if (!signatureHeader) return false;
+  // Without the App Secret nobody can tell a real Meta message from a forged one, so unsigned
+  // messages are refused. (ALLOW_UNSIGNED_WHATSAPP=1 switches this off for local testing only.)
+  appSecret = appSecret || process.env.WHATSAPP_APP_SECRET;
+  if (!appSecret) return process.env.ALLOW_UNSIGNED_WHATSAPP === '1';
+  if (!signatureHeader || !rawBody) return false;
   const expected =
     'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
   try {

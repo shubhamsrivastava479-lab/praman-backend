@@ -77,7 +77,7 @@ router.post('/webhook', async (req, res) => {
     // Validate the signature using THIS vendor's own app secret.
     const signature = req.get('X-Hub-Signature-256');
     if (!wa.isValidSignature(req.rawBody, signature, account.appSecret)) {
-      console.warn(`Invalid webhook signature for vendor ${account.vendorId}, dropping payload`);
+      console.warn(account.appSecret || process.env.WHATSAPP_APP_SECRET ? `Invalid webhook signature for ${account.vendorId}, dropping payload` : 'WhatsApp message dropped: the App Secret is not saved (Super Admin → WhatsApp number). Without it incoming messages cannot be trusted.');
       return;
     }
 

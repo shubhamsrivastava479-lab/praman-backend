@@ -5,6 +5,7 @@ function getSecret() {
   if (!process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET is not set in .env — add any long random string');
   }
+  if (process.env.NODE_ENV === 'production' && process.env.JWT_SECRET.length < 32 && !getSecret.warned) { getSecret.warned = true; console.warn('SECURITY: JWT_SECRET is short. Use a random string of 32 characters or more.'); }
   return process.env.JWT_SECRET;
 }
 
@@ -26,12 +27,12 @@ function signToken(user) {
       vendorRootId: user.vendorRootId || user.id // agents carry their parent vendor's id here
     },
     getSecret(),
-    { expiresIn: '7d' }
+    { expiresIn: '7d', algorithm: 'HS256' }
   );
 }
 
 function verifyToken(token) {
-  return jwt.verify(token, getSecret());
+  return jwt.verify(token, getSecret(), { algorithms: ['HS256'] });   // only our own signing method is accepted
 }
 
 module.exports = { hashPassword, comparePassword, signToken, verifyToken };

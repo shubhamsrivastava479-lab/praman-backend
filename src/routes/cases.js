@@ -412,7 +412,8 @@ router.get('/:id', async (req, res) => {
   const evidence = await storage.signEvidenceList(db.data.evidence.filter(e => e.caseId === c.id));
   const custody = db.data.custody.filter(x => x.caseId === c.id);
   const transcripts = db.data.transcripts.filter(t => t.caseId === c.id);
-  const report = db.data.reports.filter(r => r.caseId === c.id).slice(-1)[0] || null;
+  const lastReport = db.data.reports.filter(r => r.caseId === c.id).slice(-1)[0] || null;
+  const report = lastReport ? { ...lastReport, html: require('../services/sanitize').cleanHtml(lastReport.html) } : null;   // also cleans reports saved before this check existed
   const baseUrl = baseUrlFor(req);
   res.json({ ...c, evidence, custody, transcripts, report, customerLink: customerLink(c, baseUrl), aiChecklist: checklist.buildChecklist(c) });
 });
@@ -447,7 +448,7 @@ router.get('/:id/ai-report', async (req, res) => {
   const evidence = await storage.signEvidenceList(db.data.evidence.filter(e => e.caseId === c.id));
   const custody = db.data.custody.filter(x => x.caseId === c.id);
   const vendor = db.data.users.find(u => u.id === c.vendorId);
-  res.json(buildAiReport(c, { evidence, custody, firm: vendor ? vendor.vendorName || '' : '' }));
+  res.json(buildAiReport(c, { evidence, custody, transcripts: db.data.transcripts.filter(t => t.caseId === c.id), writtenReport: db.data.reports.filter(r => r.caseId === c.id).slice(-1)[0], firm: vendor ? vendor.vendorName || '' : '' }));
 });
 
 // Reviewer sign-off on the AI report (the AI result is only a recommendation).
@@ -578,10 +579,27 @@ router.patch('/:id', async (req, res) => {
   await db.read();
   const c = db.data.cases.find(x => x.id === req.params.id && x.vendorId === req.user.vendorRootId);
   if (!c) return res.status(404).json({ error: 'Case not found' });
-  // Never let a client overwrite identity / security fields.
-  const BLOCKED = ['id', 'service', 'caseType', 'policyType', 'caseRef', 'selfToken', 'liveCall', 'vendorId', 'aiCall', 'aiReview', 'createdAt', 'shareToken', 'verificationMode', 'whatsappNumber', 'altNumber', 'whatsappAccountId'];
-  const patch = { ...req.body };
-  for (const k of BLOCKED) delete patch[k];
+  // Only these fields can be changed from the dashboard. Everything else (who owns the case, the AI
+  // result, the sign-off, share links, legal hold, review state …) has its own checked route.
+  const EDITABLE = ['status', 'completedAt', 'insuredName', 'claimNo', 'policyNo', 'policyValue', 'vehicleNo', 'district', 'notes', 'dueAt',
+    'pivcChecklist', 'pivcResult', 'reportFields', 'assignedAgentName', 'assignedAgentId'];
+  const patch = {};
+  for (const k of EDITABLE) if (req.body && req.body[k] !== undefined) patch[k] = req.body[k];
+  for (const [k, v] of Object.entries(patch)) {
+    const isObj = v && typeof v === 'object';
+    if (['pivcChecklist', 'reportFields'].includes(k)) {
+      if (!isObj || Array.isArray(v) || JSON.stringify(v).length > 60000) return res.status(400).json({ error: 'That is too much text to save in one go.' });
+    } else if (isObj) return res.status(400).json({ error: `"${k}" is not valid.` });
+    else if (typeof v === 'string' && v.length > 2000) return res.status(400).json({ error: `"${k}" is too long.` });
+  }
+  if (patch.status !== undefined && !['open', 'in_progress', 'completed'].includes(patch.status)) return res.status(400).json({ error: 'Status is not valid.' });
+  if (patch.pivcResult !== undefined && !['pending_verification', 'verified', 'partially_verified', 'found_discrepancy', 'unverified'].includes(patch.pivcResult)) return res.status(400).json({ error: 'Result is not valid.' });
+  if (patch.completedAt != null && isNaN(Date.parse(patch.completedAt))) return res.status(400).json({ error: 'Date is not valid.' });
+  if (patch.assignedAgentId != null) {
+    // a case can only be given to someone of the same firm
+    const who = db.data.users.find(u => u.id === patch.assignedAgentId);
+    if (!who || (who.id !== c.vendorId && who.parentVendorId !== c.vendorId)) return res.status(400).json({ error: 'That person is not in your team.' });
+  }
   if (patch.claimNo !== undefined) {
     const d = findDuplicate(c.vendorId, patch.claimNo);
     if (!String(patch.claimNo).trim()) return res.status(400).json({ error: 'Claim/policy no. cannot be empty.' });
@@ -644,7 +662,7 @@ router.post('/:id/generate-report', async (req, res) => {
     const report = {
       id: uid('report'),
       caseId: c.id,
-      html,
+      html: require('../services/sanitize').cleanHtml(html),   // AI-written: never trusted as code
       generatedBy: 'ai_assistant',
       generatedAt: new Date().toISOString()
     };

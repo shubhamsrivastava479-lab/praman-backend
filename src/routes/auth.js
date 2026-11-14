@@ -40,6 +40,12 @@ async function finishLogin(res, user, how, shape) {
 }
 
 const router = express.Router();
+// Compares two secrets without leaking, through timing, how many characters matched.
+const sameSecret = (a, b) => {
+  const crypto = require('crypto');
+  const x = crypto.createHash('sha256').update(String(a || '')).digest(), y = crypto.createHash('sha256').update(String(b || '')).digest();
+  return !!a && !!b && crypto.timingSafeEqual(x, y);
+};
 
 router.get('/captcha', ipLimit({ windowMs: 60_000, max: 40, name: 'captcha' }), (req, res) => {
   const c = captcha.create();
@@ -146,6 +152,7 @@ router.post('/reset', ipLimit({ windowMs: 15 * 60_000, max: 15, name: 'reset' })
   const r = emailCode.check('reset', e.email, b.code);
   if (r.error || !user) return res.status(r.status || 400).json({ error: r.error || 'That code is not correct or has expired.' });
   user.passwordHash = await hashPassword(b.password);
+  user.tokensValidFrom = new Date().toISOString();          // every older login stops working
   loginFails.delete(loginKey('em', e.email));
   audit.log(user, 'password_reset', 'with email code', user.parentVendorId || user.id);
   await db.write();
@@ -223,14 +230,16 @@ router.post('/2fa/disable', requireAuth, async (req, res) => {
 // .env — a secret only the platform operator knows — and refuses if a Super
 // Admin already exists, so this can't be used to create additional ones or
 // be abused by a random visitor who finds the URL.
-router.post('/bootstrap-super-admin', async (req, res) => {
-  const { setupKey, email, password } = req.body;
+router.post('/bootstrap-super-admin', ipLimit({ windowMs: 15 * 60_000, max: 8, name: 'bootstrap' }), async (req, res) => {
+  const { setupKey, email, password } = req.body || {};
   if (!process.env.SUPER_ADMIN_SETUP_KEY) {
     return res.status(400).json({ error: 'SUPER_ADMIN_SETUP_KEY is not configured on the server.' });
   }
-  if (setupKey !== process.env.SUPER_ADMIN_SETUP_KEY) {
+  if (!sameSecret(setupKey, process.env.SUPER_ADMIN_SETUP_KEY)) {
     return res.status(403).json({ error: 'Invalid setup key.' });
   }
+  if (!PW_OK(password)) return res.status(400).json({ error: PW_RULE });
+  if (!/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(String(email || ''))) return res.status(400).json({ error: 'Enter a valid email address.' });
   await db.read();
   if (db.data.users.find(u => u.role === 'super_admin')) {
     return res.status(409).json({ error: 'A Super Admin account already exists.' });
@@ -268,11 +277,11 @@ router.post('/reset-super-admin-password', async (req, res) => {
   if (!process.env.SUPER_ADMIN_SETUP_KEY) {
     return res.status(400).json({ error: 'SUPER_ADMIN_SETUP_KEY is not configured on the server.' });
   }
-  if (!setupKey || setupKey !== process.env.SUPER_ADMIN_SETUP_KEY) {
+  if (!sameSecret(setupKey, process.env.SUPER_ADMIN_SETUP_KEY)) {
     return res.status(403).json({ error: 'Invalid setup key.' });
   }
-  if (!newPassword || newPassword.length < 8) {
-    return res.status(400).json({ error: 'New password must be at least 8 characters.' });
+  if (!PW_OK(newPassword)) {
+    return res.status(400).json({ error: PW_RULE });
   }
   await db.read();
   const admins = db.data.users.filter(u => u.role === 'super_admin');
@@ -284,6 +293,8 @@ router.post('/reset-super-admin-password', async (req, res) => {
   if (!target) return res.status(404).json({ error: 'No Super Admin with that email. Leave email blank to reset the existing one.' });
 
   target.passwordHash = await hashPassword(newPassword);
+  target.tokensValidFrom = new Date().toISOString();        // every older login stops working
+  audit.log(target, 'password_reset', 'Super Admin password reset with the setup key');
   await db.write();
   res.json({ ok: true, email: target.email });
 });
@@ -325,9 +336,8 @@ router.post('/google-login', async (req, res) => {
       return res.status(403).json({ error: 'Setup incomplete: SUPER_ADMIN_GOOGLE_EMAIL is empty or missing on the server (Render > Environment). Save it with "Save, rebuild, and deploy".' });
     }
     if (gmail !== googleAdminEmail()) {
-      const want = googleAdminEmail();
-      return res.status(403).json({ error: 'This Google account is not allowed to be Super Admin. You signed in as ' + gmail +
-        '; the server expects an email starting "' + want.slice(0, 3) + '" with ' + want.length + ' characters (you: ' + gmail.length + ').' });
+      audit.log('anonymous', 'login_failed', 'Google account not allowed as Super Admin: ' + gmail.slice(0, 120));
+      return res.status(403).json({ error: 'This Google account is not allowed to be Super Admin.' });
     }
 
     await db.read();
@@ -508,15 +518,17 @@ router.post('/agents', requireAuth, async (req, res) => {
   const { email, password, name } = req.body;
   const role = ['agent', 'viewer', 'insurer'].includes(req.body.role) ? req.body.role : 'agent';
   if (!email || !password || !name) return res.status(400).json({ error: 'email, password and name are required' });
+  if (!/^[^@\s<>"']+@[^@\s<>"']+\.[^@\s<>"']+$/.test(String(email)) || String(email).length > 120) return res.status(400).json({ error: 'Enter a valid email address.' });
+  if (!PW_OK(password)) return res.status(400).json({ error: PW_RULE });
   await db.read();
-  if (db.data.users.find(u => u.email.toLowerCase() === email.toLowerCase())) {
+  if (db.data.users.find(u => String(u.email || '').toLowerCase() === String(email).toLowerCase())) {
     return res.status(409).json({ error: 'An account with this email already exists' });
   }
   const agent = {
     id: uid('user'),
-    email,
+    email: String(email).trim().toLowerCase(),
     vendorName: req.user.vendorName,
-    agentName: name,
+    agentName: clean(name, 80),
     role,
     parentVendorId: req.user.id,
     passwordHash: await hashPassword(password),

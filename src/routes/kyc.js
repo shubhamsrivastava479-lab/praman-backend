@@ -121,7 +121,7 @@ router.post('/phone-otp/send/:caseId', async (req, res) => {
     db.data.phoneOtps = db.data.phoneOtps.filter(o => o.caseId !== c.id);
     db.data.phoneOtps.push({ caseId: c.id, code, expiresAt });
     await db.write();
-    res.json({ ok: true, sentTo: c.whatsappNumber });
+    res.json({ ok: true, sentTo: '••••••' + String(c.whatsappNumber).slice(-4) });
   } catch (err) {
     console.error('OTP send error:', err.message);
     res.status(400).json({ error: 'Could not send verification code. Please try again.' });
@@ -130,17 +130,26 @@ router.post('/phone-otp/send/:caseId', async (req, res) => {
 
 router.post('/phone-otp/verify/:caseId', async (req, res) => {
   await db.read();
-  const { otp } = req.body;
-  const record = (db.data.phoneOtps || []).find(o => o.caseId === req.params.caseId);
+  // only a case of the caller's own firm
+  const c = db.data.cases.find(x => x.id === req.params.caseId && x.vendorId === req.user.vendorRootId);
+  if (!c) return res.status(404).json({ error: 'Case not found' });
+  const otp = String((req.body || {}).otp || '').trim();
+  const record = (db.data.phoneOtps || []).find(o => o.caseId === c.id);
   if (!record) return res.status(400).json({ error: 'No code was sent for this case, or it already expired' });
   if (Date.now() > record.expiresAt) return res.status(400).json({ error: 'Code expired, send a new one' });
-  if (record.code !== otp) return res.status(400).json({ error: 'Incorrect code' });
+  // five wrong tries and the code is thrown away (a 6-digit code must not be guessable)
+  if (String(record.code) !== otp) {
+    record.tries = (record.tries || 0) + 1;
+    if (record.tries >= 5) db.data.phoneOtps = db.data.phoneOtps.filter(o => o.caseId !== c.id);
+    await db.write();
+    return res.status(400).json({ error: record.tries >= 5 ? 'Too many wrong tries. Send a new code.' : 'Incorrect code' });
+  }
 
   db.data.custody.push({
-    id: uid('cust'), caseId: req.params.caseId, event: 'Field contact phone number verified via OTP',
+    id: uid('cust'), caseId: c.id, event: 'Field contact phone number verified via OTP',
     actor: 'otp_check', timestamp: new Date().toISOString()
   });
-  db.data.phoneOtps = db.data.phoneOtps.filter(o => o.caseId !== req.params.caseId);
+  db.data.phoneOtps = db.data.phoneOtps.filter(o => o.caseId !== c.id);
   await db.write();
   res.json({ ok: true, verified: true });
 });

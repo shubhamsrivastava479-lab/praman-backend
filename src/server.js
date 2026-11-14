@@ -44,7 +44,10 @@ app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com")');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');   // private data is never kept by a browser or proxy
+  // no plug-ins, no <base> tricks, and the pages cannot be put inside another site's frame
+  res.setHeader('Content-Security-Policy', "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self' https://api.razorpay.com https://checkout.razorpay.com");
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  if (req.path.startsWith('/api/') || req.path.startsWith('/f/')) res.setHeader('Cache-Control', 'no-store');   // private data is never kept by a browser or proxy
   next();
 });
 
@@ -90,7 +93,17 @@ app.get('/api/site-info', (req, res) => res.json({ email: process.env.CONTACT_EM
 // The home address is the public site (with the login form); the dashboard stays at /index.html.
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'login.html')));
 app.use(require('./services/blog').router());   // /blog pages and the site map (posts go live on their date)
-app.use('/media', express.static(path.join(__dirname, '..', 'media')));
+// Files on the server's own disk are private: only a signed, unexpired link (made by the server for a
+// logged-in user or an active report link) opens them. No folder listing, no guessing of file names.
+app.use('/media', (req, res, next) => {
+  const storage = require('./services/storage');
+  if (!['GET', 'HEAD'].includes(req.method)) return res.sendStatus(405);
+  if (!storage.localLinkOk('/media' + req.path, req.query.e, req.query.s)) return res.status(403).type('text').send('This file link has expired or is not valid. Open the file again from the case or the report.');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox");   // an uploaded file can never run as a page
+  next();
+}, express.static(path.join(__dirname, '..', 'media'), { dotfiles: 'deny', index: false }));
 // pages are revalidated (ETag) every time so a new deploy shows at once; images/fonts can be cached
 app.use(express.static(path.join(__dirname, '..', 'public'), { etag: true, maxAge: 0, extensions: ['html'], setHeaders: (res, f) => { if (/\.(png|jpe?g|svg|ico|woff2?)$/i.test(f)) res.setHeader('Cache-Control', 'public, max-age=86400'); } }));
 
@@ -115,28 +128,40 @@ require('./services/live-signaling').attach(io);
 
 // WebRTC signaling + live captioning (self-hosted, no Twilio/Agora needed)
 io.on('connection', socket => {
-  socket.on('join-room', ({ roomId, role }) => {
+  // Older call page (call.html / join.html). The room name is 'room_<case id>', so a socket can only
+  // act on the one case whose room it has joined, and that case must exist.
+  const roomCase = roomId => (typeof roomId === 'string' && roomId.startsWith('room_') ? roomId.slice(5) : null);
+  const inRoom = roomId => typeof roomId === 'string' && socket.data.roomId === roomId;
+  socket.on('join-room', ({ roomId, role } = {}) => {
     if (typeof roomId !== 'string' || roomId.length < 8 || roomId.length > 80) return;   // not a real room id
+    const { db } = require('./db');
+    const caseId = roomCase(roomId);
+    if (!caseId || !(db.data.cases || []).some(c => c.id === caseId)) return;             // no such case: no room
     socket.join(roomId);
     socket.data.roomId = roomId;
-    socket.data.role = role;
-    socket.to(roomId).emit('peer-joined', { role });
+    socket.data.role = ['agent', 'participant'].includes(role) ? role : 'participant';
+    socket.to(roomId).emit('peer-joined', { role: socket.data.role });
   });
 
-  socket.on('signal', ({ roomId, data }) => {
+  socket.on('signal', ({ roomId, data } = {}) => {
+    if (!inRoom(roomId)) return;                                                           // only people inside the room
     socket.to(roomId).emit('signal', { data, from: socket.data.role });
   });
 
-  socket.on('screen-share-started', ({ roomId, caseId }) => {
+  socket.on('screen-share-started', ({ roomId } = {}) => {
+    if (!inRoom(roomId)) return;
     socket.to(roomId).emit('screen-share-started');
-    logShareEvent(caseId, 'Screen share started (participant consent granted)');
+    logShareEvent(roomCase(roomId), 'Screen share started (participant consent granted)');
   });
-  socket.on('screen-share-stopped', ({ roomId, caseId }) => {
+  socket.on('screen-share-stopped', ({ roomId } = {}) => {
+    if (!inRoom(roomId)) return;
     socket.to(roomId).emit('screen-share-stopped');
-    logShareEvent(caseId, 'Screen share stopped');
+    logShareEvent(roomCase(roomId), 'Screen share stopped');
   });
 
-  socket.on('audio-chunk', async ({ roomId, caseId, base64Audio, mimeType, speaker }) => {
+  socket.on('audio-chunk', async ({ roomId, base64Audio, mimeType, speaker } = {}) => {
+    const caseId = roomCase(roomId);          // the case is taken from the room, never from what the browser sends
+    speaker = String(speaker || socket.data.role || 'participant').replace(/[<>]/g, '').slice(0, 60);
     // Only someone inside the room, a limited size and rate: otherwise anyone could spend the Gemini quota.
     if (!roomId || socket.data.roomId !== roomId || typeof base64Audio !== 'string' || base64Audio.length > 2_500_000) return;
     const now = Date.now();
@@ -144,7 +169,7 @@ io.on('connection', socket => {
     if (socket.data.audioTimes.length >= 30) return;
     socket.data.audioTimes.push(now);
     try {
-      const result = await gemini.transcribeAndTranslateAudio(base64Audio, mimeType || 'audio/webm');
+      const result = await gemini.transcribeAndTranslateAudio(base64Audio, ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/wav'].find(m => String(mimeType || '').startsWith(m)) || 'audio/webm');
       io.to(roomId).emit('caption', { speaker, ...result, ts: Date.now() });
       if (caseId) saveTranscriptSegment(caseId, speaker, result);
     } catch (err) {

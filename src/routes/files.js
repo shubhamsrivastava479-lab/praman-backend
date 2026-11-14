@@ -26,9 +26,9 @@ router.get('/:token/:evidenceId', async (req, res) => {
   // Files saved on the server's own disk before cloud storage was connected are
   // wiped when the host restarts or redeploys — say so instead of a bare 404.
   if (String(ev.fileUrl).startsWith('/')) {
-    const fs = require('fs'), path = require('path');
-    const local = path.join(storage.mediaDir, path.basename(ev.fileUrl));
-    if (!fs.existsSync(local)) {
+    const fs = require('fs');
+    const local = storage.localPath(ev.fileUrl);
+    if (!local || !fs.existsSync(local)) {
       return res.status(410).type('html').send('<!doctype html><meta name="viewport" content="width=device-width"><body style="font-family:system-ui;padding:40px;text-align:center;color:#444">This file is no longer available. It was saved before cloud storage was connected and was lost when the server restarted.</body>');
     }
   }

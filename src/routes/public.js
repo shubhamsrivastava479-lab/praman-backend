@@ -3,7 +3,8 @@ const { db } = require('../db');
 const { rateLimit } = require('../services/security');
 const storage = require('../services/storage');
 const { buildAiReport } = require('../services/ai-report');
-const { documentRows, recordingRows, chatRows } = require('../services/report-files');
+const { documentRows, recordingRows, chatRows, photoRows, conversationRows, publicEvent } = require('../services/report-files');
+const { cleanHtml } = require('../services/sanitize');
 
 const router = express.Router();
 router.use(rateLimit({ windowMs: 60_000, max: 30 })); // protects against token-guessing
@@ -14,22 +15,24 @@ router.use(rateLimit({ windowMs: 60_000, max: 30 })); // protects against token-
 // own evidence, transcript, and report.
 router.get('/case/:token', async (req, res) => {
   await db.read();
-  const c = db.data.cases.find(x => x.shareToken === req.params.token);
-  if (!c) return res.status(404).json({ error: 'This link is invalid or has been revoked.' });
+  const c = db.data.cases.find(x => x.shareToken && x.shareToken === req.params.token);
+  if (!c || c.erasedAt) return res.status(404).json({ error: 'This link is invalid or has been revoked.' });
 
-  const evidence = await storage.signEvidenceList(db.data.evidence
-    .filter(e => e.caseId === c.id)
-    .map(e => ({ type: e.type, source: e.source, caption: e.caption, fileUrl: e.fileUrl, receivedAt: e.receivedAt })));
-  const transcripts = db.data.transcripts
-    .filter(t => t.caseId === c.id)
-    .map(t => ({ speaker: t.speaker, english: t.english, language: t.language, timestamp: t.timestamp }));
+  const raw = await storage.signEvidenceList(db.data.evidence.filter(e => e.caseId === c.id));
   const report = db.data.reports.filter(r => r.caseId === c.id).slice(-1)[0] || null;
-
-  const raw = db.data.evidence.filter(e => e.caseId === c.id);
+  const vendor = db.data.users.find(u => u.id === c.vendorId);
+  const profiles = require('../services/service-profiles');
+  const checklist = Object.entries(c.pivcChecklist || {}).filter(([, v]) => v && (v.status || v.notes))
+    .map(([k, v]) => ({ label: profiles.SECTION_LABELS[k] || k, status: v.status || '', notes: String(v.notes || '').slice(0, 2000) }));
+  const rv = c.aiReview || null;
   res.json({
+    firm: vendor ? vendor.vendorName || '' : '',
     documents: documentRows(c, raw),
     recordings: recordingRows(c, raw),
     chats: chatRows(c, raw),
+    photos: photoRows(c, raw),
+    conversation: conversationRows(db.data.transcripts.filter(t => t.caseId === c.id)),
+    custody: db.data.custody.filter(x => x.caseId === c.id).sort((x, y) => String(x.timestamp).localeCompare(String(y.timestamp))).map(x => ({ at: x.timestamp, event: publicEvent(x.event) })),
     caseRef: c.caseRef || '',
     claimNo: c.claimNo,
     insuredName: c.insuredName,
@@ -37,15 +40,18 @@ router.get('/case/:token', async (req, res) => {
     district: c.district,
     policyNo: c.policyNo,
     caseType: c.caseType,
+    caseTypeLabel: require('../services/ai-call-engine').typeLabel(c),
     status: c.status,
-    pivcChecklist: c.pivcChecklist,
+    createdAt: c.createdAt, completedAt: c.completedAt || null,
+    checklist,
     pivcResult: c.pivcResult,
-    hasAiReport: !!(c.aiCall && ['completed', 'handoff'].includes(c.aiCall.status)),
+    screenCheck: c.screenCheck ? { at: c.screenCheck.at, shown: c.screenCheck.shown, refused: c.screenCheck.refused } : null,
+    review: rv ? { finalVerdict: rv.finalVerdict, remarks: rv.remarks, reviewerName: rv.reviewerName, reviewerDesignation: rv.reviewerDesignation, reviewedAt: rv.reviewedAt } : null,
+    // the detailed AI report page is used as soon as the AI call has anything to show
+    hasAiReport: !!(c.aiCall && (['completed', 'handoff'].includes(c.aiCall.status) || (c.aiCall.answers || []).length)),
     lastKnownLocation: c.lastKnownLocation || null,
     reportFields: c.reportFields,
-    evidence,
-    transcripts,
-    report: report ? { html: report.html, generatedAt: report.generatedAt } : null
+    report: report ? { html: cleanHtml(report.html), generatedAt: report.generatedAt } : null
   });
 });
 
@@ -60,12 +66,12 @@ router.get('/privacy-info', async (req, res) => {
 router.get('/ai-report/:token/pdf', async (req, res) => {
   await db.read();
   const c = db.data.cases.find(x => x.shareToken && x.shareToken === req.params.token);
-  if (!c || !c.aiCall) return res.status(404).json({ error: 'This link is invalid or has been revoked.' });
+  if (!c || !c.aiCall || c.erasedAt) return res.status(404).json({ error: 'This link is invalid or has been revoked.' });
   try {
     const evidence = await storage.signEvidenceList(db.data.evidence.filter(e => e.caseId === c.id));
     const custody = db.data.custody.filter(x => x.caseId === c.id);
     const vendor = db.data.users.find(u => u.id === c.vendorId);
-    const R = buildAiReport(c, { evidence, custody, firm: vendor ? vendor.vendorName || '' : '', publicView: true });
+    const R = buildAiReport(c, { evidence, custody, transcripts: db.data.transcripts.filter(t => t.caseId === c.id), writtenReport: db.data.reports.filter(r => r.caseId === c.id).slice(-1)[0], firm: vendor ? vendor.vendorName || '' : '', publicView: true });
     const buf = await require('../services/report-pdf').render(R, { logoDataUrl: vendor && vendor.logoDataUrl });
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="Praman_Report_${String(R.case.claimNo || R.case.caseRef).replace(/[^A-Za-z0-9_-]/g, '')}.pdf"` }).send(buf);
   } catch (e) { console.error('PDF error:', e.message); res.status(500).json({ error: 'The PDF could not be made.' }); }
@@ -75,11 +81,11 @@ router.get('/ai-report/:token/pdf', async (req, res) => {
 router.get('/ai-report/:token', async (req, res) => {
   await db.read();
   const c = db.data.cases.find(x => x.shareToken && x.shareToken === req.params.token);
-  if (!c || !c.aiCall) return res.status(404).json({ error: 'This link is invalid or has been revoked.' });
+  if (!c || !c.aiCall || c.erasedAt) return res.status(404).json({ error: 'This link is invalid or has been revoked.' });
   const evidence = await storage.signEvidenceList(db.data.evidence.filter(e => e.caseId === c.id));
   const custody = db.data.custody.filter(x => x.caseId === c.id);
   const vendor = db.data.users.find(u => u.id === c.vendorId);
-  res.json(buildAiReport(c, { evidence, custody, firm: vendor ? vendor.vendorName || '' : '', publicView: true }));
+  res.json(buildAiReport(c, { evidence, custody, transcripts: db.data.transcripts.filter(t => t.caseId === c.id), writtenReport: db.data.reports.filter(r => r.caseId === c.id).slice(-1)[0], firm: vendor ? vendor.vendorName || '' : '', publicView: true }));
 });
 
 module.exports = router;

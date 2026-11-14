@@ -281,6 +281,7 @@ function render(){
     <div class="docitem">
       <div class="dhead"><span class="dno">D${i + 1}</span><div class="dtitle"><b>${esc(x.title)}</b><span>${esc(x.kind)} · ${esc(x.source)}${x.from ? ' · from ' + esc(x.from) : ''} · ${dt(x.at)} · ID ${esc(x.id)}</span></div>
         <div class="dlink">${x.hasFile ? openLink(x.link, x.kind === 'Video' ? '▶ Watch video' : x.kind === 'Voice note' ? '▶ Play voice note' : 'Open file') : ''}</div></div>
+      ${x.url && /^https:\/\/|^\/(f|media)\//.test(x.url) ? `<div class="drow"><span>Picture</span><p><a href="${esc(abs(x.link || x.url))}" target="_blank" rel="noopener"><img src="${esc(x.url)}" alt="" loading="lazy" style="max-width:240px;max-height:170px;border:1px solid var(--line);border-radius:4px;"></a></p></div>` : ''}
       ${x.caption && x.caption !== x.title ? `<div class="drow"><span>Customer's message</span><p>${esc(x.caption)}</p></div>` : ''}
       ${x.keyDetails ? `<div class="drow"><span>${x.kind === 'Video' ? 'What the video shows' : 'Key details'}</span><p>${esc(x.keyDetails).replace(/\n/g, '<br>')}</p></div>` : ''}
       ${x.text ? `<div class="drow"><span>${x.kind === 'Video' || x.kind === 'Voice note' ? 'What was said' : 'Text in the document'}${x.language ? ' (' + esc(x.language) + ')' : ''}</span><p class="dtext">${esc(x.text)}</p></div>` : ''}
@@ -321,6 +322,14 @@ function render(){
     <h3><span>${esc(s.label)}</span>${s.status ? chip(s.status) : ''}</h3>
     ${s.notes ? `<div class="sec-note">${esc(s.notes)}</div>` : ''}
     ${s.qa.length ? T([['#', '34px'], ['Question asked by AI', '43%'], ["Customer's answer"]], s.qa.map(q => `<tr><td class="qno">${++qn}</td><td>${esc(q.question)}</td><td>${q.answer ? esc(q.answer) : '<span class="empty">No clear answer</span>'}${tmark(q.at)}${q.original ? `<span class="orig">${esc(q.language)}: “${esc(q.original)}”</span>` : ''}${q.concern ? `<span class="concern">⚠ ${esc(q.concern)}</span>` : ''}</td></tr>`)) : ''}`).join('') || '<div class="plain empty">No questions were answered.</div>');
+
+  const conv = R.conversation || [];
+  const sConv = conv.length ? S('Full conversation — every question and reply', `<div class="boxnote" style="border-top:1px solid var(--line);border-bottom:none;">${conv.length} line(s), in the order they were said. Speech was written down and translated by AI; the call recording is the primary record.</div>` +
+    T([['#', '34px'], ['Time', '120px'], ['Who', '120px'], ['What was said']], conv.map((t, i) => `<tr${t.isCustomer ? ' style="background:#F7F9FF;"' : ''}><td class="qno">${i + 1}</td><td>${dt(t.at)}${t.source ? `<span class="orig">${esc(t.source)}</span>` : ''}</td><td><b>${esc(t.speaker)}</b></td><td>${esc(t.text)}${t.original ? `<span class="orig">${esc(t.language || 'Original')}: “${esc(t.original)}”</span>` : ''}</td></tr>`))) : '';
+    const other = (R.allPhotos || []).filter(p => !R.photos.some(q => q.link && q.link === p.link));
+  const sOther = other.length ? S('Other photos received', `<div class="photos">${other.map(p => `<figure>${p.url ? `<img src="${esc(p.url)}" alt="${esc(p.label)}" loading="lazy">` : '<img alt="">'}<figcaption><b>${esc(p.label)}</b>${esc(p.source)} · ${dt(p.at)}${p.link ? `<br><a class="flink" href="${esc(abs(p.link))}" target="_blank" rel="noopener">Open photo</a>` : ''}</figcaption></figure>`).join('')}</div>`) : '';
+  // cleaned on the server: plain formatting tags only
+  const sWritten = R.writtenReport ? S('Written investigation report', `<div class="plain">${R.writtenReport.html}</div><div class="boxnote">Drafted on ${dt(R.writtenReport.generatedAt)}.</div>`) : '';
 
   const CKR = { done: ['✔ Done', 'ok'], partial: ['● Needs a look', 'mid'], not_done: ['✘ Not done', 'bad'], in_progress: ['… In progress', 'mid'], pending: ['– Not reached', 'na'] };
   const CK = R.checklist || { items: [], total: 0 };
@@ -379,7 +388,7 @@ function render(){
       <p class="subtitle">${esc(m.caseTypeLabel.replace(/^./, ch => ch.toUpperCase()))}${m.isPolicy ? ' — pre-issuance verification call' : ''}</p>
     </div>
     ${summary}
-    ${sCase}${sCall}${sList}${sRecs}${sPhotos}${sCompare}${sDocs}${sReceived}${sChecks}${sQ}${sChats}${sFlags}${sLoc}${sReview}${sHist}${sCustody}
+    ${sCase}${sCall}${sList}${sRecs}${sPhotos}${sCompare}${sOther}${sDocs}${sReceived}${sChecks}${sQ}${sConv}${sChats}${sFlags}${sLoc}${sWritten}${sReview}${sHist}${sCustody}
     <div class="declaration"><b>Note on this report.</b> The verification call was conducted by an automated AI assistant, and the customer was told so at the start. Answers were transcribed and translated by AI and may contain recognition errors; the call recording is the primary record. The AI result is a recommendation; the final verdict rests with the investigator who signs above. Full Aadhaar and PAN numbers are not stored.</div>
     <div class="endmark">— End of report ${esc(m.reportNo)} —<br><span style="font-size:10px;color:#8A90A8;word-break:break-all;">Report fingerprint (SHA-256): ${esc(m.fingerprint || '')}</span></div>`;
   // number the sections in the order they appear on the page

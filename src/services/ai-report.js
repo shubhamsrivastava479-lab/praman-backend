@@ -6,7 +6,7 @@
 const crypto = require('crypto');
 const { typeLabel } = require('./ai-call-engine');
 const ckl = require('./checklist');
-const { fileLink, documentRows, recordingRows, chatRows } = require('./report-files');
+const { fileLink, documentRows, recordingRows, chatRows, photoRows, conversationRows, publicEvent } = require('./report-files');
 
 const profiles = require('./service-profiles');
 const SECTION_LABELS = profiles.SECTION_LABELS;
@@ -30,7 +30,7 @@ function answerText(x) {
   return x.english || x.value || '';
 }
 
-function buildAiReport(c, { evidence = [], custody = [], firm = '', publicView = false } = {}) {
+function buildAiReport(c, { evidence = [], custody = [], transcripts = [], writtenReport = null, firm = '', publicView = false } = {}) {
   const a = c.aiCall || {};
   const isPolicy = c.caseType === 'policy_verification';
   const started = a.startedAt ? new Date(a.startedAt) : null;
@@ -132,7 +132,11 @@ function buildAiReport(c, { evidence = [], custody = [], firm = '', publicView =
       rows: chatRows(c, evidence)
     },
     recordings,
-    custody: custody.map(x => ({ at: x.timestamp, event: publicView ? x.event.replace(/,?\s*(from\s+)?IP\s+[0-9a-f:.]+/gi, '') : x.event, actor: x.actor })),
+    custody: custody.slice().sort((x, y) => String(x.timestamp).localeCompare(String(y.timestamp))).map(x => ({ at: x.timestamp, event: publicView ? publicEvent(x.event) : x.event, actor: publicView && /@/.test(String(x.actor || '')) ? String(x.actor).replace(/^(.{2}).*(@.*)$/, '$1•••$2') : x.actor })),
+    // the whole conversation in order (every question and every reply), every photo, and the written report
+    conversation: conversationRows(transcripts),
+    allPhotos: photoRows(c, evidence),
+    writtenReport: writtenReport && writtenReport.html ? { html: require('./sanitize').cleanHtml(writtenReport.html), generatedAt: writtenReport.generatedAt } : null,
     review: c.aiReview || null,
     reviewHistory: (c.aiReviewHistory || []).map(r => ({ finalVerdict: r.finalVerdict, remarks: r.remarks, reviewerName: r.reviewerName, reviewerDesignation: r.reviewerDesignation, reviewedAt: r.reviewedAt })),
     reviewState: c.reviewState || null,

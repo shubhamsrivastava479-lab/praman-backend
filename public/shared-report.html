@@ -3,98 +3,169 @@
 <head>
 <meta charset="UTF-8">
 <title>Case Report — Praman</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#04345a">
-
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
   body{font-family:Arial,Helvetica,sans-serif;background:#eef1f4;margin:0;color:#1a1a1a;}
-  .toolbar{position:sticky;top:0;background:#10151f;padding:10px 20px;text-align:right;}
+  .toolbar{position:sticky;top:0;background:#10151f;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:5;}
+  .toolbar span{color:#cfd6e4;font-size:12.5px;}
   .toolbar button{padding:8px 16px;border:none;border-radius:6px;background:#3a4356;color:#fff;font-weight:600;cursor:pointer;font-size:13px;}
-  .sheet{max-width:800px;margin:20px auto;background:#fff;padding:36px 40px;box-shadow:0 2px 10px rgba(0,0,0,.08);}
-  h1{font-family:Georgia,serif;font-size:22px;margin:0 0 4px;}
-  .meta{font-size:11px;color:#777;margin-bottom:20px;}
-  table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:12px;}
+  .sheet{max-width:860px;margin:20px auto;background:#fff;padding:32px 36px;box-shadow:0 2px 10px rgba(0,0,0,.08);}
+  .top{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #1a2f4b;padding-bottom:10px;margin-bottom:14px;}
+  .top .firm{font-family:Georgia,serif;font-size:19px;font-weight:700;color:#1a2f4b;}
+  .top .refs{font-size:11.5px;color:#555;text-align:right;line-height:1.5;}
+  h1{font-family:Georgia,serif;font-size:21px;margin:0 0 4px;}
+  .meta{font-size:11.5px;color:#666;margin-bottom:16px;}
+  table{width:100%;border-collapse:collapse;margin-bottom:14px;font-size:12px;}
   th{background:#1a2f4b;color:#fff;padding:6px 8px;text-align:left;font-size:11px;}
-  td{border:1px solid #e2e5e9;padding:6px 8px;font-size:11.5px;}
-  .section-h{font-family:Georgia,serif;font-size:15px;margin:22px 0 8px;}
-  .report-html h2{font-size:15px;margin-top:16px;}
-  .report-html p{font-size:12.5px;line-height:1.6;}
+  td{border:1px solid #e2e5e9;padding:6px 8px;font-size:12px;vertical-align:top;}
+  td.k{width:30%;background:#f4f6f8;font-weight:700;font-size:11.5px;color:#444;}
+  .section-h{font-family:Georgia,serif;font-size:15.5px;margin:24px 0 8px;color:#1a2f4b;border-bottom:1px solid #d9dee6;padding-bottom:4px;}
+  .report-html h2{font-size:15px;margin-top:16px;} .report-html p{font-size:12.5px;line-height:1.6;}
   .empty{color:#999;font-size:12px;}
-  .furl{font-size:10px;color:#888;word-break:break-all;}
+  .furl{display:block;font-size:10px;color:#888;word-break:break-all;}
   .hint{font-size:11.5px;color:#666;margin:0 0 8px;}
-  table.doc{margin-bottom:12px;page-break-inside:auto;}
-  table.doc th{font-size:12px;} table.doc th .sub{font-weight:400;opacity:.85;}
-  table.doc td.k{width:28%;background:#f4f6f8;font-weight:700;font-size:11px;color:#444;}
+  table.doc{margin-bottom:12px;} table.doc th .sub{font-weight:400;opacity:.85;}
   td.pre{white-space:pre-wrap;}
   tr{page-break-inside:avoid;}
   a{color:#1f5fa8;}
-  @media print { .toolbar{display:none;} body{background:#fff;} .sheet{box-shadow:none;} }
+  .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px;}
+  .photos figure{margin:0;border:1px solid #e2e5e9;border-radius:6px;overflow:hidden;background:#fafbfc;page-break-inside:avoid;}
+  .photos img{width:100%;height:150px;object-fit:cover;display:block;background:#e9edf2;}
+  .photos figcaption{padding:6px 8px;font-size:11px;color:#444;line-height:1.45;}
+  .thumb{max-width:220px;max-height:160px;border:1px solid #e2e5e9;border-radius:4px;display:block;margin-bottom:5px;}
+  .chip{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;}
+  .c-ok{background:#e3f4ea;color:#1c6b3e;} .c-bad{background:#fbe6e3;color:#9a2b1f;} .c-mid{background:#fbefd6;color:#8a5416;} .c-na{background:#eceff3;color:#555;}
+  tr.cust td:first-child{background:#f3f8ff;} .who{font-weight:700;white-space:nowrap;}
+  .orig{display:block;color:#777;font-size:11px;margin-top:2px;}
+  .toc{font-size:12px;columns:2;margin:0 0 6px;padding-left:18px;} .toc a{text-decoration:none;}
+  @media (max-width:640px){ .sheet{padding:18px 14px;margin:0;} .top{flex-direction:column;} .top .refs{text-align:left;} .toc{columns:1;} td.k{width:38%;} }
+  @media print { .toolbar{display:none;} body{background:#fff;} .sheet{box-shadow:none;margin:0;max-width:100%;} .photos img{height:120px;} }
 </style>
 </head>
 <body>
-<div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button></div>
-<div class="sheet" id="sheet">
-  <div class="empty">Loading report…</div>
-</div>
+<div class="toolbar"><span id="barText">Case report</span><button onclick="window.print()">Print / Save as PDF</button></div>
+<div class="sheet" id="sheet"><div class="empty">Loading report…</div></div>
 
 <script>
 const token = new URLSearchParams(location.search).get('token');
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const dt = s => s ? new Date(s).toLocaleString('en-IN', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+const abs = p => p ? (/^https?:/.test(p) ? p : location.origin + p) : '';
+// only our own file links and https pictures are ever put in the page
+const safeUrl = u => (/^https:\/\//i.test(u || '') || /^\/(f|media)\//.test(u || '')) ? u : '';
+const openLink = (p, label) => p ? `<a href="${esc(abs(p))}" target="_blank" rel="noopener noreferrer"><b>${esc(label)}</b></a><span class="furl">${esc(abs(p))}</span>` : '<span class="empty">file not available</span>';
+const VERDICT = { verified: ['Verified', 'ok'], partially_verified: ['Partially verified', 'mid'], found_discrepancy: ['Discrepancy found', 'bad'], unverified: ['Unverified', 'bad'], pending_verification: ['Pending review', 'mid'],
+  confirmed: ['Confirmed', 'ok'], discrepancy: ['Discrepancy', 'bad'], pending: ['Pending', 'na'] };
+const chip = v => { const x = VERDICT[v] || [v || '—', 'na']; return `<span class="chip c-${x[1]}">${esc(x[0])}</span>`; };
+const FIELD_LABELS = { insuredMobile: 'Insured mobile', intimationDate: 'Date of intimation', state: 'State', accidentDate: 'Accident date', policyStartDate: 'Policy start date', vehicleMake: 'Vehicle make', vehicleModel: 'Vehicle model',
+  claimAmount: 'Claim amount', assignedAt: 'Assigned on', submissionDate: 'Date of submission', triggerNarrative: 'Trigger narrative', agentNotes: 'Agent notes' };
+const FINDING_LABELS = { obsInsured: 'Insured version', obsDriver: 'Driver version', obsPillion: 'Pillion rider / occupant version', obsKyc: 'KYC documents checked', obsDl: 'DL status of all persons contacted',
+  obsFir: 'FIR / GD / compromise remarks', obsDamage: 'Damages and garage remarks', obsEvidences: 'Evidence remarks' };
+const CONCLUSION_LABELS = { result: 'Result', conclusionStatus: 'Conclusion status', groundOfDefence: 'Ground of defence', conclusion: 'Conclusion', conclusionRemarks: 'Conclusion remarks' };
 
 async function load(){
   const sheet = document.getElementById('sheet');
   if(!token){ sheet.innerHTML = '<div class="empty">No report link token provided.</div>'; return; }
-  const res = await fetch('/api/public/case/' + token);
-  const c = await res.json();
-  if(c.error){ sheet.innerHTML = '<div class="empty">' + c.error + '</div>'; return; }
+  let c;
+  try {
+    const res = await fetch('/api/public/case/' + encodeURIComponent(token));
+    c = await res.json();
+  } catch { sheet.innerHTML = '<div class="empty">The report could not be loaded. Refresh the page to try again.</div>'; return; }
+  if(c.error){ sheet.innerHTML = '<div class="empty">' + esc(c.error) + '</div>'; return; }
   if(c.hasAiReport){ location.replace('/ai-report.html?token=' + encodeURIComponent(token)); return; }
 
-  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-  const abs = p => p ? location.origin + p : '';
-  const openLink = (p, label) => p ? `<a href="${esc(abs(p))}" target="_blank" rel="noopener"><b>${esc(label)}</b></a><div class="furl">${esc(abs(p))}</div>` : '—';
-  const docs = c.documents || [], recs = c.recordings || [];
+  const docs = c.documents || [], recs = c.recordings || [], photos = c.photos || [], conv = c.conversation || [], cust = c.custody || [], chats = c.chats || [], F = c.reportFields || {};
+  const isPolicy = c.caseType === 'policy_verification';
+  document.title = 'Report ' + (c.caseRef || c.claimNo || '');
+  document.getElementById('barText').textContent = (c.caseTypeLabel || 'Case report') + ' · ' + (c.claimNo || '');
+  const rows = (labels) => Object.entries(labels).filter(([k]) => F[k]).map(([k, l]) => `<tr><td class="k">${esc(l)}</td><td class="pre">${esc(F[k])}</td></tr>`).join('');
+
+  let n = 0; const toc = [];
+  const S = (title, body) => { n++; toc.push([n, title]); return `<div class="section-h" id="s${n}">${n}. ${esc(title)}</div>${body}`; };
+
+  const rv = c.review, fin = rv && rv.finalVerdict && rv.finalVerdict !== 'pending_verification';
+  const result = fin ? rv.finalVerdict : (isPolicy ? c.pivcResult : (F.result || F.conclusionStatus || ''));
+
+  const sCase = S('Case details', `<table>
+      <tr><td class="k">Case no.</td><td>${esc(c.caseRef || '—')}</td></tr>
+      <tr><td class="k">${isPolicy ? 'Policy / proposal no.' : 'Claim no.'}</td><td>${esc(c.claimNo || '—')}</td></tr>
+      <tr><td class="k">Insured name</td><td>${esc(c.insuredName || '—')}</td></tr>
+      ${c.policyNo && c.policyNo !== c.claimNo ? `<tr><td class="k">Policy no.</td><td>${esc(c.policyNo)}</td></tr>` : ''}
+      ${c.vehicleNo ? `<tr><td class="k">Vehicle no.</td><td>${esc(c.vehicleNo)}</td></tr>` : ''}
+      ${c.district ? `<tr><td class="k">District</td><td>${esc(c.district)}</td></tr>` : ''}
+      ${rows(FIELD_LABELS)}
+      <tr><td class="k">Case opened</td><td>${dt(c.createdAt)}</td></tr>
+      <tr><td class="k">Status</td><td>${esc(String(c.status || '').replace(/_/g, ' '))}${c.completedAt ? ' · completed ' + dt(c.completedAt) : ''}</td></tr>
+      ${c.lastKnownLocation && c.lastKnownLocation.latitude != null ? `<tr><td class="k">Location during verification</td><td><a href="https://www.google.com/maps?q=${Number(c.lastKnownLocation.latitude)},${Number(c.lastKnownLocation.longitude)}" target="_blank" rel="noopener noreferrer">${Number(c.lastKnownLocation.latitude).toFixed(5)}, ${Number(c.lastKnownLocation.longitude).toFixed(5)}</a> — ${dt(c.lastKnownLocation.capturedAt)}</td></tr>` : ''}
+    </table>`);
+
+  const concl = rows(CONCLUSION_LABELS);
+  const sResult = S('Result and sign-off', `<table>
+      <tr><td class="k">Result</td><td>${result ? chip(result) : '<span class="empty">Pending</span>'}</td></tr>
+      ${concl}
+      ${rv ? `<tr><td class="k">Reviewer remarks</td><td class="pre">${esc(rv.remarks || '—')}</td></tr>
+      <tr><td class="k">Reviewed by</td><td>${esc(rv.reviewerName || '—')}${rv.reviewerDesignation ? ', ' + esc(rv.reviewerDesignation) : ''} · ${dt(rv.reviewedAt)}</td></tr>` : ''}
+    </table>`);
+
+  const sRecs = S('Call recordings (' + recs.length + ')', recs.length
+    ? `<table><tr><th style="width:30px">#</th><th>Call</th><th style="width:150px">Saved on</th><th>Recording</th></tr>${recs.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.kind)}${r.notes ? `<span class="orig">${esc(r.notes)}</span>` : ''}${r.by ? `<span class="orig">Recorded by ${esc(r.by)}</span>` : ''}</td><td>${dt(r.at)}</td><td>${openLink(r.link, '▶ Play recording')}</td></tr>`).join('')}</table>`
+    : '<p class="empty">No call recordings on file.</p>');
+
+  const sPhotos = S('Photos (' + photos.length + ')', photos.length
+    ? `<p class="hint">Click “Open photo” to see the original in full size.</p><div class="photos">${photos.map(p => `<figure>${safeUrl(p.url) ? `<img src="${esc(safeUrl(p.url))}" alt="${esc(p.label)}" loading="lazy" referrerpolicy="no-referrer">` : ''}<figcaption><b>${esc(p.label)}</b><br>${esc(p.source)} · ${dt(p.at)}${p.location ? `<br>📍 <a href="https://www.google.com/maps?q=${Number(p.location.latitude)},${Number(p.location.longitude)}" target="_blank" rel="noopener noreferrer">${Number(p.location.latitude).toFixed(5)}, ${Number(p.location.longitude).toFixed(5)}</a>` : ''}${p.link ? `<br><a href="${esc(abs(p.link))}" target="_blank" rel="noopener noreferrer"><b>Open photo</b></a>` : ''}</figcaption></figure>`).join('')}</div>`
+    : '<p class="empty">No photos on file.</p>');
+
   const docBlocks = docs.map((x, i) => `
     <table class="doc">
-      <tr><th colspan="2">D${i + 1}. ${esc(x.title)} <span class="sub">— ${esc(x.kind)} · ${esc(x.source)}${x.from ? ' · from ' + esc(x.from) : ''} · ${new Date(x.at).toLocaleString('en-IN')} · ID ${esc(x.id)}</span></th></tr>
-      <tr><td class="k">File</td><td>${x.hasFile ? openLink(x.link, x.kind === 'Video' ? '▶ Watch video' : x.kind === 'Voice note' ? '▶ Play voice note' : 'Open file') : '—'}</td></tr>
-      ${x.caption && x.caption !== x.title ? `<tr><td class="k">Customer's message</td><td>${esc(x.caption)}</td></tr>` : ''}
-      ${x.keyDetails ? `<tr><td class="k">Key details</td><td class="pre">${esc(x.keyDetails)}</td></tr>` : ''}
-      ${x.text ? `<tr><td class="k">Text in the file${x.language ? ' (' + esc(x.language) + ')' : ''}</td><td class="pre">${esc(x.text)}</td></tr>` : ''}
+      <tr><th colspan="2">D${i + 1}. ${esc(x.title)} <span class="sub">— ${esc(x.kind)} · ${esc(x.source)}${x.from ? ' · from ' + esc(x.from) : ''} · ${dt(x.at)} · ID ${esc(x.id)}</span></th></tr>
+      <tr><td class="k">File</td><td>${safeUrl(x.url) ? `<img class="thumb" src="${esc(safeUrl(x.url))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${x.hasFile ? openLink(x.link, x.kind === 'Video' ? '▶ Watch video' : x.kind === 'Voice note' ? '▶ Play voice note' : (x.kind === 'Photo' || safeUrl(x.url)) ? 'Open photo' : 'Open document') : '<span class="empty">text message, no file</span>'}</td></tr>
+      ${x.caption && x.caption !== x.title ? `<tr><td class="k">Customer's message</td><td class="pre">${esc(x.caption)}</td></tr>` : ''}
+      ${x.keyDetails ? `<tr><td class="k">${x.kind === 'Video' ? 'What the video shows' : 'Key details'}</td><td class="pre">${esc(x.keyDetails)}</td></tr>` : ''}
+      ${x.text ? `<tr><td class="k">${x.kind === 'Video' || x.kind === 'Voice note' ? 'What was said' : 'Text in the file'}${x.language ? ' (' + esc(x.language) + ')' : ''}</td><td class="pre">${esc(x.text)}</td></tr>` : ''}
       ${x.english ? `<tr><td class="k">English translation</td><td class="pre">${esc(x.english)}</td></tr>` : ''}
       ${x.observations ? `<tr><td class="k">AI observations</td><td>${esc(x.observations)}</td></tr>` : ''}
       ${x.maskedAadhaar ? `<tr><td class="k">Privacy</td><td>First 8 digits of the Aadhaar number blacked out before storing.</td></tr>` : ''}
       ${x.note ? `<tr><td class="k">Note</td><td>${esc(x.note)}</td></tr>` : ''}
-    </table>`).join('') || '<p class="empty">No documents or media on file.</p>';
-const chatTable = rows => rows.length ? rows.map(x => `<tr><td>${esc(x.searchTerm || '—')}</td><td>${esc(x.chat || '—')}${x.sender && x.sender !== x.chat ? '<br><span style="color:#777;">by ' + esc(x.sender) + '</span>' : ''}</td><td>${esc(x.date || '—')}${x.time ? '<br>' + esc(x.time) : ''}</td><td>${x.noResults ? '<i style="color:#999;">No results for this search</i>' : esc(x.text)}${x.english ? '<br><span style="color:#777;">English: ' + esc(x.english) + '</span>' : ''}</td><td>${x.link ? `<a href="${esc(abs(x.link))}" target="_blank" rel="noopener">${esc(x.screenshot || 'Open')}</a>` : esc(x.screenshot)}</td></tr>`).join('') : '<tr><td colspan="5" style="color:#999;">No WhatsApp search screenshots received.</td></tr>';
-  const recordingRows = recs.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.kind)}${r.notes ? '<br><span style="color:#777;">' + esc(r.notes) + '</span>' : ''}</td><td>${new Date(r.at).toLocaleString('en-IN')}</td><td>${openLink(r.link, '▶ Play recording')}</td></tr>`).join('')
-    || '<tr><td colspan="4" class="empty">No call recordings on file.</td></tr>';
+      ${x.sha256 ? `<tr><td class="k">File fingerprint (SHA-256)</td><td style="font-size:10.5px;word-break:break-all;color:#666;">${esc(x.sha256)}</td></tr>` : ''}
+    </table>`).join('');
+  const sDocs = S('Documents, videos and other evidence (' + docs.length + ')', docs.length
+    ? `<p class="hint">Text below was read by AI from each file. Click a link to open the original photo, video or document. Links stay active as long as this report link is active.</p>${docBlocks}`
+    : '<p class="empty">No documents or media on file.</p>');
 
+  const sChats = chats.length ? S('WhatsApp history check', `<p class="hint">The customer searched their own WhatsApp (for example accident, theft, police) and sent screenshots of the results. Messages below were read by AI; open the screenshot to see the original.</p>
+    <table><tr><th>Search</th><th>Chat / contact</th><th>Date &amp; time</th><th>Message</th><th>Screenshot</th></tr>${chats.map(x => `<tr><td>${esc(x.searchTerm || '—')}</td><td>${esc(x.chat || '—')}${x.sender && x.sender !== x.chat ? `<span class="orig">by ${esc(x.sender)}</span>` : ''}</td><td>${esc(x.date || '—')}${x.time ? '<br>' + esc(x.time) : ''}</td><td>${x.noResults ? '<i class="empty">No results for this search</i>' : esc(x.text)}${x.english && x.english !== x.text ? `<span class="orig">${esc(x.english)}</span>` : ''}</td><td>${x.link ? `<a href="${esc(abs(x.link))}" target="_blank" rel="noopener noreferrer"><b>${esc(x.screenshot || 'Open')}</b></a>` : esc(x.screenshot || '—')}</td></tr>`).join('')}</table>`) : '';
+
+  const sConv = S('Questions and replies — the full conversation (' + conv.length + ')', conv.length
+    ? `<p class="hint">Every question and reply in the order it was said. Speech was written down and translated to English by AI; the call recording is the primary record.</p>
+       <table><tr><th style="width:30px">#</th><th style="width:118px">Time</th><th style="width:120px">Who</th><th>What was said</th></tr>${conv.map((t, i) => `<tr class="${t.isCustomer ? 'cust' : ''}"><td>${i + 1}</td><td>${dt(t.at)}${t.source ? `<span class="orig">${esc(t.source)}</span>` : ''}</td><td class="who">${esc(t.speaker)}</td><td>${esc(t.text)}${t.original ? `<span class="orig">${esc(t.language || 'Original')}: “${esc(t.original)}”</span>` : ''}</td></tr>`).join('')}</table>`
+    : '<p class="empty">No conversation was recorded as text for this case. Play the call recording above to hear it.</p>');
+
+  const ck = c.checklist || [];
+  const sCheck = ck.length ? S(isPolicy ? 'Verification checklist' : 'Investigation checklist', `<table><tr><th>Section</th><th style="width:120px">Result</th><th>Notes</th></tr>${ck.map(x => `<tr><td>${esc(x.label)}</td><td>${chip(x.status)}</td><td class="pre">${esc(x.notes)}</td></tr>`).join('')}</table>
+    ${c.screenCheck ? `<p class="hint">Screen-share check on ${dt(c.screenCheck.at)}: ${Number(c.screenCheck.shown) || 0} item(s) shown, ${Number(c.screenCheck.refused) || 0} refused.</p>` : ''}`) : '';
+
+  const findings = rows(FINDING_LABELS);
+  const sFind = findings ? S('Observations and findings', `<table>${findings}</table>`) : '';
+  // The written report is cleaned on the server (plain formatting tags only).
+  const sReport = c.report ? S('Written investigation report', `<p class="hint">Drafted on ${dt(c.report.generatedAt)}.</p><div class="report-html">${c.report.html}</div>`) : '';
+
+  const sCust = S('Chain of custody (' + cust.length + ')', cust.length
+    ? `<p class="hint">Every action on this case, in order, with the time it happened.</p><table><tr><th style="width:30px">#</th><th style="width:150px">Time</th><th>Event</th></tr>${cust.map((x, i) => `<tr><td>${i + 1}</td><td>${dt(x.at)}</td><td>${esc(x.event)}</td></tr>`).join('')}</table>`
+    : '<p class="empty">No activity recorded.</p>');
+
+  const body = sCase + sResult + sRecs + sPhotos + sDocs + sChats + sConv + sCheck + sFind + sReport + sCust;
   sheet.innerHTML = `
-    <h1>Case Report — ${esc(c.claimNo)}</h1>${c.caseRef ? `<div class="meta">Case no. ${esc(c.caseRef)}</div>` : ''}
-    <div class="meta">${c.caseType === 'policy_verification' ? 'Policy Issuance Verification' : 'Claim Investigation'} · Generated ${new Date().toLocaleString()}</div>
-
-    <table>
-      <tr><th colspan="2">Case Details</th></tr>
-      <tr><td><b>Insured Name</b></td><td>${esc(c.insuredName || '—')}</td></tr>
-      ${c.lastKnownLocation ? `<tr><td><b>Verification Location</b></td><td>${c.lastKnownLocation.latitude.toFixed(5)}, ${c.lastKnownLocation.longitude.toFixed(5)} — ${new Date(c.lastKnownLocation.capturedAt).toLocaleString()} (<a href="https://maps.google.com/?q=${c.lastKnownLocation.latitude},${c.lastKnownLocation.longitude}" target="_blank">map</a>)</td></tr>` : ''}
-      <tr><td><b>Policy No.</b></td><td>${esc(c.policyNo || '—')}</td></tr>
-      <tr><td><b>Vehicle No.</b></td><td>${esc(c.vehicleNo || '—')}</td></tr>
-      <tr><td><b>District</b></td><td>${esc(c.district || '—')}</td></tr>
-      <tr><td><b>Status</b></td><td>${c.status}</td></tr>
-    </table>
-
-    <div class="section-h">Call Recordings</div>
-    <table><tr><th>#</th><th>Call</th><th>Saved on</th><th>Recording</th></tr>${recordingRows}</table>
-
-    <div class="section-h">Documents &amp; Media Received (${docs.length})</div>
-    <p class="hint">Text below was read by AI from each file. Click a link to open the original — links stay active as long as this report link is active.</p>
-    ${docBlocks}
-
-    ${(c.chats || []).length ? `<div class="section-h">WhatsApp History Check</div><p class="hint">The customer searched their own WhatsApp (e.g. accident, theft, police) and sent screenshots of the results. Messages below were read by AI; open the screenshot to see the original.</p><table><tr><th>Search</th><th>Chat / contact</th><th>Date &amp; time</th><th>Message</th><th>Screenshot</th></tr>${chatTable(c.chats)}</table>` : ''}
-
-    ${c.report ? `<div class="section-h">Investigation Report</div><div class="report-html">${c.report.html}</div>` : ''}
-  `;
+    <div class="top"><div class="firm">${esc(c.firm || 'Verification report')}</div><div class="refs">Case no. <b>${esc(c.caseRef || '—')}</b><br>Report opened: <b>${dt(new Date())}</b><br>Confidential</div></div>
+    <h1>${isPolicy ? 'Policy Verification Report' : 'Detailed Investigation Report'} — ${esc(c.claimNo || '')}</h1>
+    <div class="meta">${esc((c.caseTypeLabel || '').replace(/^./, ch => ch.toUpperCase()))}</div>
+    <ol class="toc">${toc.map(([i, t]) => `<li><a href="#s${i}">${esc(t)}</a></li>`).join('')}</ol>
+    ${body}
+    <p class="hint" style="margin-top:22px;">This report is confidential and meant only for the person it was shared with. Links to photos, videos and documents stop working if the sender withdraws this report link.</p>`;
 }
 load();
 </script>

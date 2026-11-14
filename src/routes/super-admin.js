@@ -108,6 +108,7 @@ router.post('/vendors/:id/suspend', async (req, res) => {
   if (!v) return res.status(404).json({ error: 'Vendor not found' });
   v.approved = false;
   v.status = 'suspended';
+  v.tokensValidFrom = new Date().toISOString();   // people already logged in are signed out
   require('../services/audit').log(req.user, 'vendor_suspended', v.vendorName, v.id);
   await db.write();
   res.json({ ok: true });
@@ -409,7 +410,7 @@ router.get('/b2c', async (req, res) => {
 router.get('/whatsapp-number', async (req, res) => {
   await db.read();
   const a = require('../services/wa-platform').account(db.data);
-  res.json({ connected: !!a, displayPhoneNumber: a && a.displayPhoneNumber, verifiedName: a && a.verifiedName, phoneNumberId: a && a.phoneNumberId, appSecretSet: !!(a && a.appSecret),
+  res.json({ connected: !!a, displayPhoneNumber: a && a.displayPhoneNumber, verifiedName: a && a.verifiedName, phoneNumberId: a && a.phoneNumberId, appSecretSet: !!((a && a.appSecret) || process.env.WHATSAPP_APP_SECRET),
     webhookUrl: '/webhooks/whatsapp/webhook' });
 });
 router.put('/whatsapp-number', async (req, res) => {
@@ -477,8 +478,12 @@ router.get('/system', async (req, res) => {
 router.get('/backup', async (req, res) => {
   await db.read();
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  res.set('Content-Disposition', `attachment; filename="praman-backup-${stamp}.json"`);
-  res.json(db.data);
+  // Passwords, two-step secrets, API keys and case links are removed from this download, so a copy
+  // on someone's laptop can never be used to log in or to open cases.
+  require('../services/audit').log(req.user, 'data_export', 'Data export downloaded (keys and passwords removed)');
+  await db.write().catch(() => {});
+  res.set('Content-Disposition', `attachment; filename="praman-export-${stamp}.json"`);
+  res.json(require('../services/backup').safeExport());
 });
 
 // ---------- System health, error log, retention ----------

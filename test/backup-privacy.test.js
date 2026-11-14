@@ -32,7 +32,10 @@ test.after(() => server.close());
 test('backup → verify → restore brings back deleted data, and never contains the API keys', async () => {
   const e = await backup.run();
   assert.ok(e.counts.cases >= 1);
-  const raw = require('zlib').gunzipSync(await storage.readFile(e.url)).toString();
+  const stored = await storage.readFile(e.url);
+  assert.equal(stored.subarray(0, 7).toString(), 'PRMENC1', 'the stored backup file is locked');
+  assert.throws(() => require('zlib').gunzipSync(stored), 'a locked backup cannot be read without the key');
+  const raw = require('zlib').gunzipSync(backup.unlock(stored)).toString();
   assert.ok(!raw.includes('SECRET-KEY'), 'platform secrets must not be in a backup');
   assert.equal((await backup.verify(e)).ok, true);
   db.data.cases.length = 0; db.data.platformSettings.geminiApiKey = 'NEW-KEY'; await db.write();

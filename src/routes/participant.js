@@ -8,11 +8,14 @@ const { pcmToWav } = require('../services/wav');
 const { getSetting } = require('../services/platform-settings');
 const { redactIdsInText, rateLimit } = require('../services/security');
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 },
+  // photos and PDFs only: nothing that a browser could run
+  fileFilter: (req, file, cb) => cb(null, /^(image\/(jpeg|jpg|png|webp|heic|heif)|application\/pdf)$/i.test(file.mimetype || '')) });
 const fs = require('fs');
 const os = require('os');
 // full session recordings can be large: temp file on disk, streamed to storage
-const uploadRec = multer({ storage: multer.diskStorage({ destination: os.tmpdir() }), limits: { fileSize: 600 * 1024 * 1024 } });
+const uploadRec = multer({ storage: multer.diskStorage({ destination: os.tmpdir() }), limits: { fileSize: 600 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => cb(null, /^(video|audio)\//i.test(file.mimetype || '')) });
 const cleanTmp = (req, res, next) => { res.on('close', () => { if (req.file && req.file.path) fs.promises.unlink(req.file.path).catch(() => {}); }); next(); };
 const { caseFileKey } = require('../services/ids');
 const router = express.Router();
@@ -44,6 +47,12 @@ async function findCase(caseId, req) {
   if (c.selfToken && key !== c.selfToken) return null;
   return c;
 }
+
+// The link is checked BEFORE a file is accepted, so a stranger cannot make the server store large uploads.
+const linkGate = async (req, res, next) => {
+  try { if (!(await findCase(req.params.caseId, req))) return res.status(404).json({ error: 'This verification link is invalid.' }); next(); }
+  catch (e) { next(e); }
+};
 
 // Minimal, safe info the verify.html entry page needs before the
 // participant picks a path — just whether self-verification is allowed for
@@ -87,8 +96,14 @@ router.post('/:caseId/speak', async (req, res) => {
 router.post('/:caseId/location', async (req, res) => {
   const c = await findCase(req.params.caseId, req);
   if (!c) return res.status(404).json({ error: 'This verification link is invalid.' });
-  const { latitude, longitude, accuracy, deviceInfo } = req.body;
-  const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+  const b = req.body || {};
+  const num = (v, lo, hi) => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
+  let latitude = num(b.latitude, -90, 90), longitude = num(b.longitude, -180, 180);
+  if (latitude == null || longitude == null) latitude = longitude = null;
+  const accuracy = num(b.accuracy, 0, 1e7) || 0;
+  const short = v => String(v == null ? '' : v).replace(/[<>\r\n]/g, ' ').slice(0, 80);
+  const deviceInfo = b.deviceInfo && typeof b.deviceInfo === 'object' ? { platform: short(b.deviceInfo.platform), screen: short(b.deviceInfo.screen), timezone: short(b.deviceInfo.timezone) } : null;
+  const ip = req.ip || req.socket.remoteAddress;   // the address the proxy saw, not a header the visitor can type
 
   db.data.custody.push({
     id: uid('cust'), caseId: c.id,
@@ -106,9 +121,11 @@ router.post('/:caseId/location', async (req, res) => {
     // Flag if this exact device+IP combination has already been used on a
     // DIFFERENT case for this vendor — a pattern seen when one person
     // completes verification on behalf of multiple different applicants.
-    const priorMatches = db.data.custody.filter(x =>
-      x.caseId !== c.id && x.event.includes(`Device fingerprint recorded:`) && x.event.includes(`IP ${ip}`) && ip !== undefined
-    );
+    // (only this firm's own cases are looked at, never another firm's)
+    const ownCases = new Set(db.data.cases.filter(x => x.vendorId === c.vendorId).map(x => x.id));
+    const priorMatches = ip ? db.data.custody.filter(x =>
+      x.caseId !== c.id && ownCases.has(x.caseId) && x.event.includes(`Device fingerprint recorded:`) && x.event.endsWith(`IP ${ip}`)
+    ) : [];
     if (priorMatches.length) {
       db.data.custody.push({
         id: uid('cust'), caseId: c.id,
@@ -128,7 +145,7 @@ router.post('/:caseId/location', async (req, res) => {
 // live selfie. Compared against their most recently uploaded ID photo (if
 // any) for a same-person opinion. See services/gemini.js checkLiveness()
 // for what this catches and its limits.
-router.post('/:caseId/liveness-check', upload.single('selfie'), async (req, res) => {
+router.post('/:caseId/liveness-check', linkGate, upload.single('selfie'), async (req, res) => {
   const c = await findCase(req.params.caseId, req);
   if (!c) return res.status(404).json({ error: 'This verification link is invalid.' });
   if (!req.file) return res.status(400).json({ error: 'No selfie received' });
@@ -147,7 +164,7 @@ router.post('/:caseId/liveness-check', upload.single('selfie'), async (req, res)
       const fs = require('fs');
       const path = require('path');
       try {
-        const filePath = path.join(storage.mediaDir, lastIdPhoto.fileUrl.replace('/media/', ''));
+        const filePath = storage.localPath(lastIdPhoto.fileUrl);
         base64IdPhoto = fs.readFileSync(filePath).toString('base64');
       } catch { /* file missing on local disk — skip comparison */ }
     } else if (lastIdPhoto?.fileUrl) {
@@ -187,11 +204,11 @@ router.post('/:caseId/liveness-check', upload.single('selfie'), async (req, res)
 // Generic additional-document upload — for anything beyond Aadhaar/PAN
 // (address proof, income proof, bank passbook, photograph, signature,
 // etc.). Just OCR's and files it as evidence; no verification API call.
-router.post('/:caseId/upload-document', upload.single('document'), async (req, res) => {
+router.post('/:caseId/upload-document', linkGate, upload.single('document'), async (req, res) => {
   const c = await findCase(req.params.caseId, req);
   if (!c) return res.status(404).json({ error: 'This verification link is invalid.' });
   if (!req.file) return res.status(400).json({ error: 'No file received' });
-  const label = req.body.label || 'Additional document';
+  const label = String(req.body.label || 'Additional document').replace(/[<>]/g, '').slice(0, 80);
 
   try {
     const base64 = req.file.buffer.toString('base64');
@@ -220,7 +237,7 @@ router.post('/:caseId/upload-document', upload.single('document'), async (req, r
 
 // Step 1: upload a photo of an ID document. Gemini Vision reads the visible
 // fields (name, number, DOB) and the image is saved as evidence either way.
-router.post('/:caseId/upload-id', upload.single('image'), async (req, res) => {
+router.post('/:caseId/upload-id', linkGate, upload.single('image'), async (req, res) => {
   const c = await findCase(req.params.caseId, req);
   if (!c) return res.status(404).json({ error: 'This verification link is invalid.' });
   if (!req.file) return res.status(400).json({ error: 'No image received' });
@@ -381,7 +398,7 @@ router.post('/:caseId/finalize', async (req, res) => {
 // Uploads the full self-service session recording (liveness + any
 // additional-document steps) as one evidence item — a fuller record than
 // just the single liveness selfie.
-router.post('/:caseId/session-recording', cleanTmp, uploadRec.single('recording'), async (req, res) => {
+router.post('/:caseId/session-recording', linkGate, cleanTmp, uploadRec.single('recording'), async (req, res) => {
   const c = await findCase(req.params.caseId, req);
   if (!c) return res.status(404).json({ error: 'This verification link is invalid.' });
   if (!req.file) return res.status(400).json({ error: 'No recording received' });

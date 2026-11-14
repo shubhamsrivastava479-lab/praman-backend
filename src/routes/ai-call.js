@@ -28,6 +28,10 @@ router.use('/:token', (req, res, next) => {
   require('../services/usage').run({ caseId: c.id, firmId: c.vendorId }, next);
 });
 
+// The call link is checked BEFORE a file is accepted (a stranger cannot fill the disk with uploads).
+const linkGate = (req, res, next) => ((db.data.cases || []).some(c => c.aiCall && c.aiCall.token && c.aiCall.token === req.params.token)
+  ? next() : res.status(404).json({ error: 'This call link is not valid.' }));
+
 async function load(token) {
   await db.read();
   return db.data.cases.find(c => c.aiCall && c.aiCall.token === token);
@@ -162,7 +166,7 @@ router.post('/:token/start', async (req, res) => {
   if (!c) return notFound(res);
   if (c.aiCall.status === 'completed') return res.json({ done: true, message: 'This verification is already complete. Thank you.' });
   if (c.aiCall.status === 'handoff') return res.json({ done: true, message: 'You asked to speak to a person. Our team will call you soon. Thank you.' });
-  const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+  const ip = req.ip || req.socket.remoteAddress;   // the address the proxy saw, not a header the visitor can type
   const attempt = String((req.body || {}).attempt || '').slice(0, 40);
   const clientId = String(req.get('X-Call-Client') || '').slice(0, 40);
   try {
@@ -185,7 +189,7 @@ router.post('/:token/start', async (req, res) => {
   }
 });
 
-router.post('/:token/turn', upload.single('audio'), async (req, res) => {
+router.post('/:token/turn', linkGate, upload.single('audio'), async (req, res) => {
   const c0 = await load(req.params.token);
   if (!c0) return notFound(res);
   if (c0.aiCall.status !== 'in_progress') return res.status(409).json({ error: 'The call is not active.' });
@@ -264,7 +268,7 @@ const SHOT_INFO = {
   sit:   { type: 'body_sitting', caption: 'Full body photo (sitting) taken by AI', what: 'Full body photo — sitting' }
 };
 
-router.post('/:token/photo', upload.single('photo'), async (req, res) => {
+router.post('/:token/photo', linkGate, upload.single('photo'), async (req, res) => {
   const c0 = await load(req.params.token);
   if (!c0) return notFound(res);
   if (c0.aiCall.status !== 'in_progress' || !req.file) return res.status(400).json({ error: 'No photo received.' });
@@ -307,7 +311,7 @@ router.post('/:token/photo', upload.single('photo'), async (req, res) => {
 });
 
 // Eye-blink liveness: a short burst of frames.
-router.post('/:token/burst', upload.array('frames', 16), async (req, res) => {
+router.post('/:token/burst', linkGate, upload.array('frames', 16), async (req, res) => {
   const c0 = await load(req.params.token);
   if (!c0) return notFound(res);
   const files = req.files || [];
@@ -455,7 +459,7 @@ router.post('/:token/left', async (req, res) => {
   res.json({ ok: true });
 });
 
-router.post('/:token/recording', cleanTmp, uploadVideo.single('recording'), async (req, res) => {
+router.post('/:token/recording', linkGate, cleanTmp, uploadVideo.single('recording'), async (req, res) => {
   const c = await load(req.params.token);
   if (!c) return notFound(res);
   if (!req.file) return res.status(400).json({ error: 'No recording received.' });

@@ -264,7 +264,7 @@ pub.post('/:token/joined', async (req, res) => {
   if (!consent) return res.status(400).json({ error: 'Consent is required.' });
   const lang = LANGUAGES.find(([v]) => v === language);
   if (lang) { c.liveCall.language = lang[0]; custody(c.id, `Customer chose ${lang[0]} for the live video call`, 'participant'); }
-  const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+  const ip = req.ip || req.socket.remoteAddress;   // the address the proxy saw, not a header the visitor can type
   custody(c.id, 'Customer agreed to the recorded live video call (camera, microphone, location)', 'participant');
   if (validLoc(location)) {
     custody(c.id, `Customer location at the start of the live call: ${fmtLoc(location)} — IP ${ip}`, 'participant');

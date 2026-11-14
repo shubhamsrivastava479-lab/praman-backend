@@ -227,8 +227,8 @@
   <div class="card">
     <h2>Database &amp; Backup</h2>
     <div id="sysInfo" style="font-size:13px;">Checking…</div>
-    <button class="save" style="margin-top:10px;" onclick="downloadBackup()">Download full backup (JSON)</button>
-    <p class="hint">The backup contains all data including API keys. Keep it somewhere safe.</p>
+    <button class="save" style="margin-top:10px;" onclick="downloadBackup()">Download data export (JSON)</button>
+    <p class="hint">Passwords, two-step secrets, API keys and case links are removed from this file. It still holds customer data, so keep it somewhere safe. To restore, use the automatic backups above (they are stored locked).</p>
   </div>
 
 </div>
@@ -484,7 +484,7 @@ async function loadPlatformPerformance(){
     statCard('Recordings Saved', d.recordingsCount);
   document.getElementById('perfTrend').innerHTML = trendBars(d.trend7Days);
   document.getElementById('topVendorRows').innerHTML = d.topVendors.map(v =>
-    `<tr><td style="padding:6px;border-bottom:1px solid #f0f1f3;">${v.vendorName}</td><td style="padding:6px;border-bottom:1px solid #f0f1f3;">${v.caseCount}</td></tr>`
+    `<tr><td style="padding:6px;border-bottom:1px solid #f0f1f3;">${esc(v.vendorName)}</td><td style="padding:6px;border-bottom:1px solid #f0f1f3;">${v.caseCount}</td></tr>`
   ).join('') || '<tr><td colspan="2" style="color:#999;padding:6px;">No vendors yet.</td></tr>';
 
   loadAiCost();
@@ -668,6 +668,7 @@ async function waLoad(){
   document.getElementById('waTag').textContent = d.connected ? '✅ ' + (d.verifiedName || '') + ' · ' + (d.displayPhoneNumber || '') : 'not connected';
   document.getElementById('waHook').textContent = location.origin + d.webhookUrl;
   document.getElementById('waSec').placeholder = d.appSecretSet ? 'App Secret saved (blank = keep)' : 'App Secret';
+  if (d.connected && !d.appSecretSet) { const m = document.getElementById('waMsg'); m.style.color = '#b23a2c'; m.textContent = '⚠ App Secret is not saved. Until it is, replies and files sent by customers on WhatsApp are refused (they cannot be trusted without it).'; }
 }
 async function waSave(){
   const body = { token: document.getElementById('waTok').value, phoneNumberId: document.getElementById('waPid').value, appSecret: document.getElementById('waSec').value };

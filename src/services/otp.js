@@ -1,7 +1,7 @@
 const wa = require('./whatsapp');
 
 function generateCode() {
-  return String(Math.floor(100000 + Math.random() * 900000)); // 6 digits
+  return String(require('crypto').randomInt(100000, 1000000)); // 6 digits, from the secure random source
 }
 
 // Sends an OTP over WhatsApp using the SAME business number already
