@@ -42,7 +42,7 @@ async function sendCode(c, to, code) {
   } catch (e) {
     // Outside WhatsApp's 24-hour window a free message is refused: use the firm's approved Authentication template.
     const firm = db.data.users.find(u => u.id === c.vendorId);
-    const name = require('../services/followup').settingsOf(firm).otpTemplate || process.env.WHATSAPP_OTP_TEMPLATE || 'praman_login_code';
+    const name = require('../services/followup').settingsOf(firm).otpTemplate || (require('../services/b2c').settings().otpTemplate) || process.env.WHATSAPP_OTP_TEMPLATE || 'praman_login_code';
     await wa.sendTemplateMessage(to, name, account, 'en', [
       { type: 'body', parameters: [{ type: 'text', text: code }] },
       { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] }
@@ -63,7 +63,11 @@ router.post('/otp', rateLimit({ windowMs: 10 * 60_000, max: Number(process.env.C
   if (!c) return res.json({ ok: true, message: GENERIC });
   const code = String(crypto.randomInt(100000, 1000000));
   try {
-    await sendCode(c, c.whatsappNumber, code);
+    // The code goes to the number the customer typed (it is the case's main or alternate number).
+    const to = c.altNumber && last10(c.altNumber) === n && last10(c.whatsappNumber) !== n ? c.altNumber : c.whatsappNumber;
+    await sendCode(c, to, code);
+    db.data.custody.push({ id: uid('cust'), caseId: c.id, event: `App login code sent on WhatsApp to the number ending ${n.slice(-4)}`, actor: 'system', timestamp: new Date().toISOString() });
+    await db.write().catch(() => {});
     Object.assign(cur, { hash: hash(n, code), exp: now + TTL, tries: 0 });
   } catch (e) {
     console.error('Customer app code not sent:', e.message);
