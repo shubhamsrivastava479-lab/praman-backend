@@ -21,10 +21,31 @@ const APIS = {
   },
   dl: {
     label: 'Driving licence check', short: 'Driving licence', confirmed: true, path: '/dl-api/fetch',
-    body: { driving_license_number: '{{dlNumber}}', date_of_birth: '{{dateOfBirth}}' },
+    body: { driving_license_number: '{{dlNumber}}', date_of_birth: '{{dateOfBirth}}', consent: 'Y' },
+    isoDob: true, // Gridlines DL docs: date_of_birth must be yyyy-mm-dd
     inputs: [
       { key: 'dlNumber', label: 'Driving licence number', required: true, pattern: /^[A-Z0-9][A-Z0-9 \-\/]{5,24}$/, id: true },
       { key: 'dateOfBirth', label: 'Date of birth', required: true, hint: DOB }
+    ]
+  },
+  pan_detailed: {
+    label: 'PAN details (detailed)', short: 'PAN detailed', confirmed: true, path: '/pan-api/fetch-detailed',
+    body: { pan_number: '{{panNumber}}', consent: 'Y' },
+    inputs: [{ key: 'panNumber', label: 'PAN number', required: true, pattern: /^[A-Z]{5}\d{4}[A-Z]$/, hint: 'Like ABCDE1234F', id: true }]
+  },
+  spend_insights: {
+    label: 'Spend insights', short: 'Spend insights', confirmed: true, path: '/profile-api/individual/fetch-spend-insights', needsConsent: true,
+    // data_vectors names are the ones shown in the Gridlines docs example; Super Admin can change the body if the account allows more.
+    body: { phone: '{{mobile}}', data_vectors: ['top_3_spends_location', 'big_ticket_purchases', 'essential_category_spends'], consent: 'Y' },
+    inputs: [{ key: 'mobile', label: 'Mobile number', required: true, pattern: /^[6-9]\d{9}$/, hint: '10 digits', id: true }]
+  },
+  digilocker: {
+    label: 'DigiLocker documents', short: 'DigiLocker', confirmed: true, path: '/digilocker/init', needsConsent: true,
+    // Step 1 of 4: Gridlines gives a DigiLocker login link; the person logs in and shares documents; Praman then lists what was shared.
+    body: { redirect_uri: '{{redirectUri}}', mobile_number: '{{mobile}}', sign_up_preference: 'PIN', check_account_linked: 'true', consent: 'Y' },
+    inputs: [
+      { key: 'mobile', label: 'Mobile number (optional)', required: false, pattern: /^[6-9]\d{9}$/, hint: '10 digits, helps find an existing DigiLocker account', id: true },
+      { key: 'redirectUri', label: 'Return address', required: true, hidden: true, pattern: /^https?:\/\/\S+$/ }
     ]
   },
   rc_detailed: {

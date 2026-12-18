@@ -183,6 +183,66 @@ router.post('/register-email/verify', ipLimit({ windowMs: 15 * 60_000, max: 20, 
   res.json({ status: 'new', email: e.email, name: '', onboardToken });
 });
 
+// ---------- Register a firm with a mobile number (code on WhatsApp or SMS) ----------
+const mobileCode = require('../services/mobile-code');
+router.post('/register-mobile/code', ipLimit({ windowMs: 15 * 60_000, max: 10, name: 'regm-code' }), async (req, res) => {
+  const b = req.body || {};
+  if (!captcha.check(b.captchaId, b.captchaAnswer)) return res.status(400).json({ error: BAD_PIC, captcha: true });
+  const m = mobileCode.mobile10(b.mobile);
+  if (!m) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number.' });
+  await db.read();
+  if (db.data.users.find(u => u.role === 'vendor_admin' && u.profile && mobileCode.mobile10(u.profile.mobile) === m)) return res.status(409).json({ error: 'This mobile number is already registered. Log in with it instead.' });
+  const r = await mobileCode.issue('register', m, b.channel);
+  if (r.error) return res.status(r.status).json({ error: r.error });
+  res.json({ ok: true, channel: r.channel });
+});
+router.post('/register-mobile/verify', ipLimit({ windowMs: 15 * 60_000, max: 20, name: 'regm-verify' }), async (req, res) => {
+  const b = req.body || {};
+  const r = mobileCode.check('register', b.mobile, b.code);
+  if (r.error) return res.status(r.status).json({ error: r.error });
+  const onboardToken = jwtLib.sign({ purpose: 'vendor_onboard', method: 'mobile', mobile: r.mobile, email: '', name: '' }, process.env.JWT_SECRET, { expiresIn: '30m' });
+  res.json({ status: 'new', mobile: r.mobile, email: '', name: '', onboardToken });
+});
+
+// ---------- Log in with a one-time code (email or mobile), no password ----------
+// Not for the platform admin, and not for anyone who switched on two-step login (they use their password).
+function findForCode(identifier) {
+  const id = String(identifier || '').trim().toLowerCase();
+  let list;
+  if (id.includes('@')) list = db.data.users.filter(u => String(u.email || '').toLowerCase() === id);
+  else { const m = mobileCode.mobile10(id); list = m ? db.data.users.filter(u => u.role === 'vendor_admin' && u.profile && mobileCode.mobile10(u.profile.mobile) === m) : []; }
+  list = list.filter(u => u.role !== 'super_admin' && !u.totpEnabled);
+  return { id, user: list.length === 1 ? list[0] : null, byEmail: id.includes('@') };
+}
+router.post('/login-code/request', ipLimit({ windowMs: 15 * 60_000, max: 12, name: 'logc-req' }), async (req, res) => {
+  const b = req.body || {};
+  if (!captcha.check(b.captchaId, b.captchaAnswer)) return res.status(400).json({ error: BAD_PIC, captcha: true });
+  await db.read();
+  const f = findForCode(b.identifier);
+  if (!f.id.includes('@') && !mobileCode.mobile10(f.id)) return res.status(400).json({ error: 'Enter your email address or 10-digit mobile number.' });
+  // The answer is the same whether or not the account exists.
+  if (f.user) {
+    const r = f.byEmail
+      ? await emailCode.issue('login', f.id, 'Your Praman login code', 'Your Praman login code is {code}.\nIt is valid for 10 minutes. If you did not ask for it, ignore this email.\n\nSatyaSakshi LLP · Praman')
+      : await mobileCode.issue('login', f.id, b.channel);
+    if (r.error && (r.status === 429 || r.status === 503)) return res.status(r.status).json({ error: r.error });
+    return res.json({ ok: true, channel: f.byEmail ? 'email' : (r.channel || 'whatsapp') });
+  }
+  res.json({ ok: true, channel: f.byEmail ? 'email' : 'whatsapp' });
+});
+router.post('/login-code/verify', ipLimit({ windowMs: 15 * 60_000, max: 30, name: 'logc-verify' }), async (req, res) => {
+  const b = req.body || {};
+  await db.read();
+  const f = findForCode(b.identifier);
+  const bad = () => res.status(400).json({ error: 'That code is not correct or has expired.' });
+  if (!f.user) return bad();
+  const r = f.byEmail ? emailCode.check('login', f.id, b.code) : mobileCode.check('login', f.id, b.code);
+  if (r.error) return res.status(r.status || 400).json({ error: r.error });
+  const blocked = approvalError(f.user);
+  if (blocked) return res.status(403).json({ error: blocked });
+  return finishLogin(res, f.user, f.byEmail ? 'email code' : 'mobile code', 'status');
+});
+
 // ---------- Two-step login (optional, per person) ----------
 const fails = new Map(); // userId -> { n, until }
 const twoFaLock = id => { const f = fails.get(id); return f && f.until > Date.now() ? Math.ceil((f.until - Date.now()) / 60000) : 0; };
@@ -450,34 +510,45 @@ router.post('/vendor-register', async (req, res) => {
   if (address.length < 10) return res.status(400).json({ error: 'Enter the full address.' });
   if (!/^\d{6}$/.test(pincode)) return res.status(400).json({ error: 'Enter a valid 6-digit pincode.' });
   const byEmail = ob.method === 'email';
+  const byMobile = ob.method === 'mobile';
+  if (byMobile && mobile !== ob.mobile) return res.status(400).json({ error: 'The mobile number must be the one you verified.' });
+  const loginEmail = byMobile ? contactEmail : ob.email;
   if (byEmail && !PW_OK(b.password)) return res.status(400).json({ error: PW_RULE });
   const { SERVICES } = require('../services/plans');
   const requestedServices = [...new Set((Array.isArray(b.services) ? b.services : []).filter(x => SERVICES[x]))];
   if (!requestedServices.length) return res.status(400).json({ error: 'Choose at least one service.' });
 
   await db.read();
-  if (db.data.users.find(u => u.email.toLowerCase() === ob.email)) {
+  if (db.data.users.find(u => String(u.email || '').toLowerCase() === loginEmail)) {
     return res.status(409).json({ error: 'This email is already registered. Sign in instead.' });
   }
+  if (byMobile && db.data.users.find(u => u.role === 'vendor_admin' && u.profile && mobileCode.mobile10(u.profile.mobile) === mobile)) return res.status(409).json({ error: 'This mobile number is already registered. Log in with it instead.' });
   if (db.data.users.find(u => u.role === 'vendor_admin' && u.profile && u.profile.pan === pan)) {
     return res.status(409).json({ error: 'A firm with this PAN is already registered. Contact the platform admin.' });
   }
 
   const user = {
     id: uid('user'),
-    email: ob.email,
+    email: loginEmail,
+    mobileVerified: byMobile,
     vendorName: firmName,
     role: 'vendor_admin',
     parentVendorId: null,
     approved: false,
     status: 'pending',
-    signupMethod: byEmail ? 'email' : 'google',
+    signupMethod: byEmail ? 'email' : byMobile ? 'mobile' : 'google',
     profile: { firmName, contactName: contactName || ob.name || '', contactEmail, mobile, gst: gst || null, pan, address, city, state, pincode, submittedAt: new Date().toISOString() },
     requestedServices,
     passwordHash: await hashPassword(byEmail ? b.password : require('crypto').randomBytes(24).toString('hex')),
     createdAt: new Date().toISOString()
   };
   db.data.users.push(user);
+  if (require('../services/self-serve').settings().autoApprove) {
+    require('../services/self-serve').activate(db.data, user);
+    require('../services/audit').log({ email: user.email }, 'vendor_auto_approved', firmName, user.id);
+    await db.write();
+    return res.status(201).json({ status: 'approved', message: 'Your account is ready. You can sign in now.' });
+  }
   await db.write();
   res.status(201).json({ status: 'pending', message: 'Request submitted. You can sign in once the platform admin approves it.' });
 });

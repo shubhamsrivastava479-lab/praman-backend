@@ -48,6 +48,19 @@
         <button type="button" id="regVerify" onclick="regVerify()">Verify email</button>
       </div>
     </div>
+    <button type="button" id="showMobReg" style="margin-top:8px;background:#fff;color:#04345a;border:1px solid #c8d3de;" onclick="$('mobReg').style.display='block';this.style.display='none';if(!mobCap)mobCap=PramanCaptcha.mount($('mobCap'));">Register with my mobile number</button>
+    <div id="mobReg" style="display:none;">
+      <div class="sub" style="margin-top:12px;">No password needed. We send a code to your mobile number, and you log in later with a code the same way.</div>
+      <div class="err" id="errM"></div>
+      <label>Mobile number *</label><input id="mobNo" type="tel" maxlength="14" placeholder="10-digit mobile number">
+      <label>Send the code by</label><select id="mobCh"><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option></select>
+      <label>Picture code *</label><div id="mobCap"></div>
+      <button type="button" id="mobSend" onclick="mobSend()">Send code</button>
+      <div id="mobCodeBox" style="display:none;">
+        <label>Code *</label><input id="mobCode" inputmode="numeric" maxlength="6" placeholder="6-digit code">
+        <button type="button" id="mobVerify" onclick="mobVerify()">Verify mobile</button>
+      </div>
+    </div>
     <a class="back" href="/login.html">← Back to login</a>
   </div>
 
@@ -91,7 +104,7 @@
 const STATES=['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu and Kashmir','Ladakh','Chandigarh','Puducherry','Andaman and Nicobar Islands','Dadra and Nagar Haveli and Daman and Diu','Lakshadweep'];
 document.getElementById('state').innerHTML += STATES.map(s=>`<option>${s}</option>`).join('');
 const $ = id => document.getElementById(id);
-let onboardToken = null, emailMode = false, regCap = null;
+let onboardToken = null, emailMode = false, mobileMode = false, regCap = null, mobCap = null;
 regCap = PramanCaptcha.mount($('regCap'));
 
 function show(step){ ['stepSignin','stepForm','stepDone'].forEach(s => $(s).style.display = s === step ? 'block' : 'none'); }
@@ -152,6 +165,29 @@ async function regVerify(){
   } catch { emsg('Server not reachable. Try again in 30 seconds.'); }
   finally { b.disabled = false; }
 }
+function mmsg(t, ok){ const e = $('errM'); e.style.color = ok ? '#1f7a6c' : '#b23a2c'; e.textContent = t; }
+async function mobSend(){
+  mmsg(''); const b = $('mobSend'); b.disabled = true;
+  try {
+    const r = await fetch('/api/auth/register-mobile/code', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ mobile: $('mobNo').value, channel: $('mobCh').value, ...mobCap.value() }) });
+    const d = await r.json();
+    if (!r.ok) { mmsg(d.error || 'Could not send the code.'); mobCap.refresh(); return; }
+    mmsg('Code sent on ' + (d.channel === 'sms' ? 'SMS' : 'WhatsApp') + '. It is valid for 10 minutes.', true); $('mobCodeBox').style.display = 'block'; $('mobCode').focus(); mobCap.refresh();
+  } catch { mmsg('Server not reachable. Try again in 30 seconds.'); }
+  finally { b.disabled = false; }
+}
+async function mobVerify(){
+  mmsg(''); const b = $('mobVerify'); b.disabled = true;
+  try {
+    const r = await fetch('/api/auth/register-mobile/verify', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ mobile: $('mobNo').value, code: $('mobCode').value }) });
+    const d = await r.json();
+    if (!r.ok) { mmsg(d.error || 'That code is not correct.'); return; }
+    onboardToken = d.onboardToken; mobileMode = true;
+    $('who').textContent = 'Mobile confirmed: ' + d.mobile; $('mobile').value = d.mobile; $('mobile').readOnly = true; $('contactEmail').value = '';
+    show('stepForm');
+  } catch { mmsg('Server not reachable. Try again in 30 seconds.'); }
+  finally { b.disabled = false; }
+}
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 (async () => {
@@ -178,6 +214,7 @@ async function submitForm(){
     const res = await fetch('/api/auth/vendor-register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const d = await res.json();
     if(d.error){ $('err2').textContent = d.error; return; }
+    if(d.status === 'approved') return done('ok', '<b>Account ready.</b><br>' + (emailMode ? 'Log in on the home page with your email and password.' : mobileMode ? 'Log in on the home page with a code sent to your mobile (use "Log in with a code").' : 'Come back to this page and sign in with Google.'));
     done('ok', '<b>Request submitted.</b><br>The platform admin will review your firm details. After approval, ' + (emailMode ? 'log in on the home page with your email and password.' : 'come back to this page and sign in with the same Google account.'));
   }catch(e){ $('err2').textContent = 'Server not reachable. Try again in 30 seconds.'; }
   finally{ btn.disabled = false; }

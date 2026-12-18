@@ -1127,7 +1127,30 @@ async function glRun(){
   const d = await r.json().catch(() => ({}));
   if(!r.ok){ m.style.color = '#b23a2c'; m.textContent = d.error || 'The check could not be completed.'; glHist(); return; }
   m.style.color = '#1f7a6c'; m.textContent = '✓ Done — saved with this case.';
+  if(d.sessionId){ out.style.display = 'block'; out.innerHTML = glDglBox(d.sessionId, d.authorizationUrl); glHist(); return; }
   out.style.display = 'block'; out.textContent = JSON.stringify(d.data, null, 2); glHist();
+}
+// DigiLocker: link for the person -> send on WhatsApp -> see what they shared
+function glDglBox(sid, url){
+  const e = t => String(t==null?'':t).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  return `<div style="font-family:system-ui;white-space:normal"><b>DigiLocker link ready.</b> Send it to the person; they log in to DigiLocker and choose what to share.<br><input readonly value="${e(url)}" style="width:100%;margin:6px 0" onclick="this.select()"><button onclick="glDglSend('${e(sid)}')">Send on WhatsApp</button> <button onclick="glDglStatus('${e(sid)}')">Check progress</button><div id="glDglOut" class="hint" style="margin-top:6px"></div></div>`;
+}
+async function glDglSend(sid){
+  const o = document.getElementById('glDglOut'), r = await fetch(API + '/api/gridlines/digilocker/' + sid + '/send', { method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: '{}' }), d = await r.json().catch(()=>({}));
+  o.textContent = r.ok ? '✓ Sent on WhatsApp.' : (d.error || 'Could not send.');
+}
+async function glDglStatus(sid){
+  const o = document.getElementById('glDglOut'), r = await fetch(API + '/api/gridlines/digilocker/' + sid, { headers: authHeaders() }), d = await r.json().catch(()=>({}));
+  if(!r.ok){ o.textContent = d.error || 'Not found'; return; }
+  const label = { link_created:'Waiting for the person to log in', granted:'Person allowed access', denied:'Person did not allow access', files_listed:'Documents received' }[d.status] || d.status;
+  const e = t => String(t==null?'':t).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  o.innerHTML = '<b>' + e(label) + '</b>' + (d.files.length ? '<ul>' + d.files.map(f => '<li>' + e(f.name) + (f.type ? ' (' + e(f.type) + ')' : '') + '</li>').join('') + '</ul>' : '')
+    + (d.status === 'granted' || d.filesError ? ' <button onclick="glDglFetch(\'' + e(sid) + '\')">Get document list</button>' : '');
+}
+async function glDglFetch(sid){
+  const r = await fetch(API + '/api/gridlines/digilocker/' + sid + '/fetch', { method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: '{}' });
+  if(!r.ok){ document.getElementById('glDglOut').textContent = (await r.json().catch(()=>({}))).error || 'Try again'; return; }
+  glDglStatus(sid);
 }
 async function glHist(){
   const panel = document.getElementById('glPanel'), box = document.getElementById('glHist'); if(!panel||!box) return;

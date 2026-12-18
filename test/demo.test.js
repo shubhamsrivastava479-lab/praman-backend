@@ -85,3 +85,34 @@ test('website chat box: contact details are saved for the Super Admin, bots are 
   assert.equal(added.length, 1);
   assert.equal(added[0].source, 'chat'); assert.equal(added[0].freeEmail, true); assert.deepEqual(added[0].topics, ['price']);
 });
+
+test('quick lead form (before-you-go box): needs name, valid mobile and consent; bots and double clicks are ignored', async () => {
+  const { app } = require('../src/server');
+  const { db } = require('../src/db');
+  const http = require('http');
+  await db.read();
+  const server = http.createServer(app); await new Promise(r => server.listen(0, r));
+  test.after(() => server.close());
+  const port = server.address().port;
+  const call = (method, path, body) => new Promise(r => {
+    const data = body ? JSON.stringify(body) : '';
+    const req = http.request({ port, path, method, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } }, res => { let b = ''; res.on('data', d => b += d); res.on('end', () => r({ s: res.statusCode, j: b ? JSON.parse(b) : {} })); });
+    req.end(data);
+  });
+  const ok = { name: 'Asha', phone: '98765 43210', company: 'Acme', consent: true, page: '/', trigger: 'exit', ms: 9000 };
+  assert.equal((await call('POST', '/api/demo/quick', { ...ok, phone: '12345' })).s, 400);
+  assert.equal((await call('POST', '/api/demo/quick', { ...ok, consent: false })).s, 400);
+  assert.equal((await call('POST', '/api/demo/quick', { ...ok, name: '' })).s, 400);
+  const before = (db.data.demoRequests || []).length;
+  assert.equal((await call('POST', '/api/demo/quick', { ...ok, website: 'http://spam' })).s, 200);   // bot field
+  assert.equal((await db.data.demoRequests || []).length, before);
+  assert.equal((await call('POST', '/api/demo/quick', ok)).s, 201);
+  assert.equal((await call('POST', '/api/demo/quick', ok)).s, 200);                                  // double click
+  const last = db.data.demoRequests.at(-1);
+  assert.ok(last.source === 'exit' && last.phone === '9876543210' && db.data.demoRequests.length === before + 1);
+  // tracking IDs come only from Super Admin settings, and bad ones are refused
+  const mk = require('../src/services/marketing');
+  assert.ok(mk.validate({ metaPixelId: 'abc' }).error && mk.validate({ googleTagId: 'x' }).error);
+  assert.equal(mk.validate({ metaPixelId: '123456789012345', googleTagId: 'g-abcd123456' }).value.googleTagId, 'G-ABCD123456');
+  assert.deepEqual((await call('GET', '/api/site-info')).j.tracking.metaPixelId, '');
+});

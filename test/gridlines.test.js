@@ -72,3 +72,36 @@ test('key & path check reads the provider answer', async () => {
   }
   assert.equal((await gl.probe('cibil')).verdict, 'no_key');
 });
+
+test('DL date goes out as yyyy-mm-dd; PAN detailed and spend insights are in the catalogue', () => {
+  const v = gl.validate('dl', { dlNumber: 'TS1220150001234', dateOfBirth: '05/03/1981' });
+  assert.strictEqual(v.dateOfBirth, '1981-03-05');
+  assert.strictEqual(gl.validate('dl', { dlNumber: 'TS1220150001234', dateOfBirth: '1981-03-05' }).dateOfBirth, '1981-03-05');
+  const ids = gl.catalog().map(c => c.id);
+  assert.ok(ids.includes('pan_detailed') && ids.includes('spend_insights'));
+  assert.deepStrictEqual(gl.fill(gl.configOf('pan_detailed').body, { panNumber: 'ABCDE1234F' }), { pan_number: 'ABCDE1234F', consent: 'Y' });
+});
+
+test('DigiLocker: link is created, person returns, documents are listed and saved with the case', async () => {
+  const { db } = require('../src/db');
+  const dgl = require('../src/services/digilocker');
+  await db.read();
+  const ps2 = (db.data.platformSettings ||= {}); ps2.gridlinesKeys = { ...(ps2.gridlinesKeys || {}), digilocker: 'k' };
+  assert.strictEqual(gl.keyOf('digilocker').key, 'k'); await db.write();
+  db.data.cases.push({ id: 'dgc1', vendorId: 'dgv', caseRef: 'DG-1' }); await db.write();
+  const realFetch = global.fetch; const calls = [];
+  global.fetch = async (url, o) => { calls.push(String(url)); return /digilocker\/init/.test(String(url))
+    ? { ok: true, status: 200, json: async () => ({ data: { transaction_id: 'T1', authorization_url: 'https://digilocker.example/auth' } }) }
+    : { ok: true, status: 200, json: async () => ({ data: { files: [{ name: 'Aadhaar Card', doc_type: 'ADHAR' }] } }) }; };
+  try {
+    const req = { protocol: 'https', get: () => 'praman.test' };
+    const s = await dgl.start({ req, user: { id: 'u', vendorRootId: 'dgv' }, caseId: 'dgc1', mobile: '9876543210', consent: true });
+    assert.strictEqual(s.authorizationUrl, 'https://digilocker.example/auth');
+    const bad = await dgl.onReturn({ sid: s.id, code: '1004', transactionId: 'WRONG' });
+    assert.strictEqual(bad.ok, false);
+    const ok = await dgl.onReturn({ sid: s.id, code: '1004', transactionId: 'T1' });
+    assert.strictEqual(ok.ok, true);
+    assert.strictEqual(dgl.sessions().find(x => x.id === s.id).files[0].name, 'Aadhaar Card');
+    const ev = db.data.evidence.filter(e => e.caseId === 'dgc1'); assert.ok(ev.some(e => e.type === 'digilocker_files'), JSON.stringify(ev.map(e => e.type)) + ' cases=' + db.data.cases.some(c => c.id === 'dgc1'));
+  } finally { global.fetch = realFetch; }
+});

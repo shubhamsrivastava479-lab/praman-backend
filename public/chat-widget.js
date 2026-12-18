@@ -3,6 +3,7 @@
 // nothing internal can ever be shared. Unknown or internal questions get a polite "our team will help".
 (function () {
   if (window.__pramanChat) return; window.__pramanChat = true;
+  try { var g = document.createElement('script'); g.src = '/growth.js'; g.defer = true; document.head.appendChild(g); } catch (e) {}   // marketing pages only (growth.js checks the page)
   if (/PramanApp/i.test(navigator.userAgent)) return;   // not inside the Praman app
   var EMAIL = 'info@pramanservices.space', PHONE = '+91 70655 67277';
   var opened = 0, topics = [], leadSent = false, startedAt = 0;

@@ -43,7 +43,7 @@ function catalog() {
   return Object.entries(APIS).map(([id, a]) => {
     const k = keyOf(id), c = configOf(id);
     return { id, label: a.label, short: a.short, ready: !!k.key, needsConsent: !!a.needsConsent, confirmed: c.confirmed,
-      inputs: a.inputs.map(i => ({ key: i.key, label: i.label, required: !!i.required, hint: i.hint || '' })) };
+      inputs: a.inputs.filter(i => !i.hidden).map(i => ({ key: i.key, label: i.label, required: !!i.required, hint: i.hint || '' })) };
   });
 }
 
@@ -55,6 +55,7 @@ function validate(id, input) {
     if (/^(panNumber|dlNumber|rcNumber|chassisNumber|vehicleNumber|engineNumber)$/.test(f.key)) { v = v.toUpperCase(); if (f.key !== 'dlNumber') v = v.replace(/\s|-/g, ''); }
     if (!v) { if (f.required) throw fail('INVALID', `${f.label} is required.`); continue; }
     if (f.pattern && !f.pattern.test(v)) throw fail('INVALID', `${f.label} does not look right.${f.hint ? ' ' + f.hint + '.' : ''}`);
+    if (api.isoDob && f.key === 'dateOfBirth') { const m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(v); if (m) v = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
     out[f.key] = v;
   }
   return out;
@@ -178,4 +179,4 @@ async function probe(id) {
   return { ...out, ok: false, verdict: 'unknown', message: 'Unexpected answer (HTTP ' + status + ').' };
 }
 
-module.exports = { probe, call, catalog, configOf, keyOf, validate, fill, vendorReason, APIS };
+module.exports = { BASE, authType, probe, call, catalog, configOf, keyOf, validate, fill, vendorReason, APIS };

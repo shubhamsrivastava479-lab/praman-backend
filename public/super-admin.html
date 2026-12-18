@@ -147,6 +147,23 @@
   </div>
 
   <div class="card">
+    <h2>Website marketing (ads again on Facebook, Instagram, Google)</h2>
+    <div class="hint">Paste your Meta Pixel ID and/or Google tag ID. They load only after a visitor accepts cookies, so you can later show Praman ads again to people who visited the website. Leave empty to keep tracking off.</div>
+    <div class="form-row"><input id="mkMeta" placeholder="Meta Pixel ID (numbers only)"><input id="mkGoogle" placeholder="Google tag ID (G-XXXXXXXXXX or AW-XXXXXXXXX)"></div>
+    <label style="font-size:13px;display:block;margin:6px 0"><input type="checkbox" id="mkExit"> Show the "before you go" box when a visitor is leaving</label>
+    <label style="font-size:13px;display:block;margin:6px 0"><input type="checkbox" id="mkBanner"> Show the benefits strip at the bottom of the website</label>
+    <div class="form-row"><button onclick="mkSave()">Save</button></div>
+    <div class="msg" id="mkMsg"></div>
+  </div>
+  <div class="card">
+    <h2>Self-serve launch</h2>
+    <div class="hint">When ON, a firm that signs up is switched on at once (no approval from you) and adds money to its wallet online with Razorpay. Keep it OFF to approve each firm yourself.</div>
+    <label style="font-size:13px;display:block;margin:6px 0"><input type="checkbox" id="ssAuto"> Switch on new firms automatically</label>
+    <div class="form-row"><input id="ssWelcome" type="number" min="0" placeholder="Welcome credit ₹ (0 = none)"><input id="ssMin" type="number" min="1" placeholder="Minimum top-up ₹"><input id="ssMax" type="number" min="1" placeholder="Maximum top-up ₹"></div>
+    <div class="form-row"><button onclick="ssSave()">Save</button></div>
+    <div class="msg" id="ssMsg"></div>
+  </div>
+  <div class="card">
     <h2>WhatsApp number (Praman by SatyaSakshi) <span class="source-tag" id="waTag"></span></h2>
     <div class="hint">Every WhatsApp message of every vendor and the consumer app goes out from this one number. Vendors cannot connect their own. Webhook: <code id="waHook"></code> (subscribe to <code>messages</code>).</div>
     <div class="form-row"><input id="waTok" type="password" placeholder="Access token (permanent)" autocomplete="off"><input id="waPid" placeholder="Phone Number ID"><input id="waSec" type="password" placeholder="App Secret" autocomplete="off"></div>
@@ -592,7 +609,7 @@ function renderDemos(){
     <td ${td}>${esc(new Date(d.createdAt).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }))}</td>
     <td ${td}>${d.source === 'chat' ? '💬' : '📝'} <b>${esc(d.company)}</b>${d.source === 'chat' ? `<div style="color:#555;max-width:260px;">${esc(d.interest || '')}${d.message ? (d.interest ? ' — ' : '') + esc(d.message) : ''}</div><div style="color:#999;font-size:11px;">${esc(d.page || '')}${(d.topics || []).length ? ' · asked: ' + esc(d.topics.join(', ')) : ''}</div>` : ''}</td>
     <td ${td}>${esc(d.name)}<br><span style="color:#888;">${esc(d.designation || '')}</span></td>
-    <td ${td}><a href="mailto:${esc(d.email)}">${esc(d.email)}</a> ${d.emailVerified ? '<span title="Email verified with a code" style="color:#1f7a6c;">✓</span>' : '<span title="Email not verified" style="color:#b07a00;">?</span>'}${d.freeEmail ? ' <span style="color:#b07a00;font-size:11px;">personal</span>' : ''}<br><a href="tel:${esc(d.phone)}">${esc(d.phone)}</a></td>
+    <td ${td}>${d.phone ? '📞 <b>' + esc(d.phone) + '</b><br>' : ''}${d.email ? '<a href="mailto:' + esc(d.email) + '">' + esc(d.email) + '</a>' : ''} ${d.emailVerified ? '<span title="Email verified with a code" style="color:#1f7a6c;">✓</span>' : '<span title="Email not verified" style="color:#b07a00;">?</span>'}${d.freeEmail ? ' <span style="color:#b07a00;font-size:11px;">personal</span>' : ''}<br><a href="tel:${esc(d.phone)}">${esc(d.phone)}</a></td>
     <td ${td}>${esc(d.idType || '—')}<br>${esc(d.idNumber || '')}</td>
     <td ${td}>${d.city ? esc(d.city) + ', ' + esc(d.country) : '—'}</td>
     <td ${td}><select onchange="demoSave('${esc(d.id)}',{status:this.value})">${[['new','New'],['contacted','Contacted'],['demo_done','Demo done'],['closed','Closed']].map(o => `<option value="${o[0]}" ${d.status === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></td>
@@ -663,6 +680,26 @@ async function b2cSave(){
   m.style.color = r.ok ? '#1f7a6c' : '#b23a2c'; m.textContent = r.ok ? '✓ Saved.' : (j.error || 'Could not save.');
   if (r.ok) { ['b2cRzSec','b2cRzWh','b2cHPw'].forEach(id => document.getElementById(id).value = ''); b2cLoad(); }
 }
+async function mkLoad(){
+  const r = await fetch('/api/super-admin/marketing', { headers: authHeaders() }); if (!r.ok) return; const d = await r.json();
+  document.getElementById('mkMeta').value = d.metaPixelId; document.getElementById('mkGoogle').value = d.googleTagId; document.getElementById('mkExit').checked = d.exitPopup; document.getElementById('mkBanner').checked = d.banner;
+}
+async function mkSave(){
+  const m = document.getElementById('mkMsg');
+  const r = await fetch('/api/super-admin/marketing', { method: 'PUT', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ metaPixelId: document.getElementById('mkMeta').value, googleTagId: document.getElementById('mkGoogle').value, exitPopup: document.getElementById('mkExit').checked, banner: document.getElementById('mkBanner').checked }) });
+  const d = await r.json().catch(() => ({})); m.style.color = r.ok ? '#1f7a6c' : '#b23a2c'; m.textContent = r.ok ? 'Saved.' : (d.error || 'Could not save.');
+}
+mkLoad();
+async function ssLoad(){
+  const r = await fetch('/api/super-admin/self-serve', { headers: authHeaders() }); if (!r.ok) return; const d = await r.json();
+  document.getElementById('ssAuto').checked = !!d.autoApprove; document.getElementById('ssWelcome').value = d.welcomeCredit; document.getElementById('ssMin').value = d.minTopup; document.getElementById('ssMax').value = d.maxTopup;
+}
+async function ssSave(){
+  const m = document.getElementById('ssMsg');
+  const r = await fetch('/api/super-admin/self-serve', { method: 'PUT', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ autoApprove: document.getElementById('ssAuto').checked, welcomeCredit: document.getElementById('ssWelcome').value, minTopup: document.getElementById('ssMin').value, maxTopup: document.getElementById('ssMax').value }) });
+  const d = await r.json().catch(() => ({})); m.style.color = r.ok ? '#1f7a6c' : '#b23a2c'; m.textContent = r.ok ? 'Saved.' : (d.error || 'Could not save.');
+}
+ssLoad();
 async function waLoad(){
   const r = await fetch('/api/super-admin/whatsapp-number', { headers: authHeaders() }); if (!r.ok) return; const d = await r.json();
   document.getElementById('waTag').textContent = d.connected ? '✅ ' + (d.verifiedName || '') + ' · ' + (d.displayPhoneNumber || '') : 'not connected';

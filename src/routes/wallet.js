@@ -28,7 +28,9 @@ router.get('/', async (req, res) => {
     thisMonth: { period, label: billing.monthLabel(period), ...wallet.usageSummary(db.data, firm.id, period) },
     pending: wallet.pendingCount(db.data, firm.id),
     ledger: wallet.ledger(db.data, firm.id, { limit: Math.min(Number(req.query.limit) || 60, 300), before: req.query.before || null }),
-    payTo: { bank: s.bank, upi: s.upi }
+    payTo: { bank: s.bank, upi: s.upi },
+    online: !!(require('../services/b2c').settings().razorpayKeyId && require('../services/b2c').settings().razorpayKeySecret),
+    topupLimits: { min: require('../services/self-serve').settings().minTopup, max: require('../services/self-serve').settings().maxTopup }
   });
 });
 router.post('/topup-request', async (req, res) => {
@@ -39,6 +41,18 @@ router.post('/topup-request', async (req, res) => {
   audit.log(req.user, 'wallet_topup_requested', `Rs.${req.body.amount} ref ${req.body.reference}`);
   await db.write();
   res.json({ ok: true });
+});
+router.post('/pay/order', async (req, res) => {
+  await db.read();
+  const firm = plans.firmOf(db.data, req.user);
+  try { const r = await require('../services/wallet-pay').createOrder(firm, req.user, (req.body || {}).amount); await db.write(); res.status(201).json(r); }
+  catch (e) { res.status(e.status || 500).json({ error: e.status ? e.message : 'Could not start the payment.' }); }
+});
+router.post('/pay/confirm', async (req, res) => {
+  await db.read();
+  const firm = plans.firmOf(db.data, req.user);
+  try { const o = await require('../services/wallet-pay').confirm(firm.id, String((req.body || {}).orderId || ''), req.body || {}); audit.log(req.user, 'wallet_topup_online', `Rs.${o.amount} ${o.paymentId}`); res.json({ ok: true, amount: o.amount }); }
+  catch (e) { res.status(e.status || 500).json({ error: e.status ? e.message : 'Could not confirm the payment.' }); }
 });
 router.get('/ledger.csv', async (req, res) => {
   await db.read();

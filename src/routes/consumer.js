@@ -67,6 +67,7 @@ router.post('/razorpay/webhook', async (req, res) => {
   const ev = req.body || {}, pay = ev.payload && ev.payload.payment && ev.payload.payment.entity;
   if (ev.event === 'payment.captured' && pay && pay.order_id) {
     await db.read();
+    if (await require('../services/wallet-pay').onWebhookPayment(pay)) return res.json({ ok: true });   // a firm's wallet top-up
     const o = (db.data.b2cOrders || []).find(x => x.razorpay && x.razorpay.orderId === pay.order_id);
     if (o && o.status === 'created' && Math.round(o.price * 100) === Number(pay.amount)) {
       Object.assign(o.razorpay, { paymentId: pay.id, via: 'webhook' }); o.status = 'paid'; o.paidAt = new Date().toISOString();

@@ -26,9 +26,9 @@ function head({ title, desc, url, extra = '' }) {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${url}">
-<meta property="og:image" content="${SITE}/logo.png">
+<meta property="og:image" content="${SITE}/og-share.png">
 <meta property="og:locale" content="en_IN">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(desc)}">
 <link rel="icon" type="image/png" href="/favicon.png">
@@ -159,9 +159,9 @@ function homeBlocks() {
 <meta property="og:title" content="Praman: Verification and Investigation Software for Every Industry">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${SITE}/">
-<meta property="og:image" content="${SITE}/logo.png">
+<meta property="og:image" content="${SITE}/og-share.png">
 <meta property="og:locale" content="en_IN">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 ${ld({ '@context': 'https://schema.org', '@graph': [
     ORG,
     { '@type': 'WebSite', '@id': SITE + '/#site', url: SITE + '/', name: 'Praman', publisher: { '@id': SITE + '/#org' }, inLanguage: 'en-IN' },

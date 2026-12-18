@@ -97,4 +97,28 @@ router.post('/chat-lead', rateLimit({ windowMs: 60 * 60_000, max: Number(process
   res.status(201).json({ ok: true });
 });
 
+// Short form of the "before you go" box and the benefits strip: name + mobile (company optional).
+router.post('/quick', rateLimit({ windowMs: 60 * 60_000, max: Number(process.env.CHAT_RATE_MAX) || 10, name: 'demo-quick' }), async (req, res) => {
+  const b = req.body || {};
+  if (b.website) return res.json({ ok: true });
+  if (Number(b.ms) > 0 && Number(b.ms) < 2000) return res.json({ ok: true });
+  const name = clean(b.name, 80), company = clean(b.company, 120);
+  const digits = String(b.phone || '').replace(/\D/g, '');
+  const phone = digits.length >= 10 ? digits.slice(-10) : '';
+  if (!name) return res.status(400).json({ error: 'Please enter your name.' });
+  if (!/^[6-9]\d{9}$/.test(phone)) return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+  if (b.consent !== true) return res.status(400).json({ error: 'Please tick the box so we may contact you.' });
+  await db.read();
+  const list = (db.data.demoRequests ||= []);
+  if (list.find(x => x.phone === phone && x.source === 'exit' && Date.now() - new Date(x.createdAt).getTime() < 10 * 60_000)) return res.json({ ok: true });
+  const last = { id: uid('demo'), source: 'exit', createdAt: new Date().toISOString(), name, company: company || '(not given)', email: '', phone, page: clean(b.page, 120), interest: clean(b.trigger, 20),
+    consentAt: new Date().toISOString(), status: 'new', note: '' };
+  list.push(last);
+  if (list.length > 3000) list.splice(0, list.length - 3000);
+  await db.write();
+  const to = process.env.DEMO_NOTIFY_EMAIL || process.env.CONTACT_EMAIL || process.env.PRIVACY_CONTACT_EMAIL;
+  if (to) notifications.sendMail(to, 'New website lead (quick form): ' + name, `Name: ${name}\nMobile: ${phone}\nCompany: ${company || '-'}\nPage: ${last.page || '-'}\nShown by: ${last.interest || '-'}`).catch(() => {});
+  res.status(201).json({ ok: true });
+});
+
 module.exports = router;

@@ -92,14 +92,12 @@ router.post('/vendors/:id/approve', async (req, res) => {
   await db.read();
   const v = db.data.users.find(u => u.id === req.params.id && u.role === 'vendor_admin');
   if (!v) return res.status(404).json({ error: 'Vendor not found' });
-  v.approved = true;
-  v.status = 'approved';
-  // First approval: start with the services the firm asked for.
-  if (!Array.isArray(v.services) && Array.isArray(v.requestedServices) && v.requestedServices.length) v.services = v.requestedServices.filter(s => plans.SERVICES[s]);
-  v.approvedAt = new Date().toISOString();
+  const wasPending = v.approved === false && v.status !== 'suspended';
+  require('../services/self-serve').onApproved(db.data, v);   // services as asked, wallet billing, welcome credit: the firm can pay and start at once
   require('../services/audit').log(req.user, 'vendor_approved', v.vendorName, v.id);
   await db.write();
-  res.json({ ok: true });
+  const mailed = wasPending ? await require('../services/self-serve').tellApproved(v) : false;
+  res.json({ ok: true, emailed: !!mailed });
 });
 
 router.post('/vendors/:id/suspend', async (req, res) => {
@@ -412,6 +410,28 @@ router.get('/whatsapp-number', async (req, res) => {
   const a = require('../services/wa-platform').account(db.data);
   res.json({ connected: !!a, displayPhoneNumber: a && a.displayPhoneNumber, verifiedName: a && a.verifiedName, phoneNumberId: a && a.phoneNumberId, appSecretSet: !!((a && a.appSecret) || process.env.WHATSAPP_APP_SECRET),
     webhookUrl: '/webhooks/whatsapp/webhook' });
+});
+router.get('/marketing', async (req, res) => { await db.read(); res.json(require('../services/marketing').settings()); });
+router.put('/marketing', async (req, res) => {
+  await db.read();
+  const r = require('../services/marketing').validate(req.body);
+  if (r.error) return res.status(400).json({ error: r.error });
+  (db.data.platformSettings ||= {}).marketing = r.value;
+  require('../services/audit').log(req.user, 'marketing_settings', JSON.stringify(r.value));
+  await db.write();
+  res.json(r.value);
+});
+router.get('/self-serve', async (req, res) => { await db.read(); res.json(require('../services/self-serve').settings()); });
+router.put('/self-serve', async (req, res) => {
+  await db.read();
+  const b = req.body || {}, n = (v, d) => (Number.isFinite(Number(v)) && v !== '' ? Number(v) : d);
+  const cur = require('../services/self-serve').settings();
+  const next = { autoApprove: b.autoApprove === true, welcomeCredit: Math.min(100000, Math.max(0, n(b.welcomeCredit, cur.welcomeCredit))), minTopup: Math.min(100000, Math.max(1, n(b.minTopup, cur.minTopup))), maxTopup: Math.min(1000000, Math.max(1, n(b.maxTopup, cur.maxTopup))) };
+  if (next.maxTopup < next.minTopup) return res.status(400).json({ error: 'Maximum must be more than minimum.' });
+  (db.data.platformSettings ||= {}).selfServe = next;
+  require('../services/audit').log(req.user, 'self_serve_settings', JSON.stringify(next));
+  await db.write();
+  res.json(next);
 });
 router.put('/whatsapp-number', async (req, res) => {
   const { token, phoneNumberId, appSecret } = req.body || {};

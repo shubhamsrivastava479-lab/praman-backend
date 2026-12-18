@@ -160,6 +160,7 @@ function ok(secret, rawBody, header) {
     <div class="hint" id="walInfo"></div>
     <div class="hint" id="walRates"></div>
     <h3 style="font-size:13px;margin:14px 0 4px">Add money</h3>
+    <div id="walOnline" style="display:none;margin:6px 0"><div class="row"><input id="walOnAmt" type="number" min="1" placeholder="Amount ₹" style="max-width:150px"><button class="sm" id="walOnBtn">Pay online (UPI / card / netbanking)</button></div><div class="msg" id="walOnMsg"></div></div>
     <div class="hint" id="walPay"></div>
     <div class="row"><input id="walAmt" type="number" min="1" placeholder="Amount paid ₹" style="max-width:150px"><input id="walRef" placeholder="UTR / transaction no." style="max-width:200px"><button class="sm" id="walSend">I have paid</button></div>
     <div class="msg" id="walMsg"></div>
@@ -371,6 +372,7 @@ async function loadBilling() {
     if (!r.ok) return alert('The PDF could not be made.');
     const b = await r.blob(), l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = 'invoice.pdf'; l.click();
   });
+  $('walOnline').style.display = d.online ? 'block' : 'none'; if (d.online && d.topupLimits) $('walOnAmt').placeholder = 'Amount ₹ (' + d.topupLimits.min + ' to ' + d.topupLimits.max + ')';
   const pay = d.payTo || {};
   $('billPay').innerHTML = d.outstanding ? `<b>Outstanding: ${rs(d.outstanding)}.</b> ` + (pay.bank && pay.bank.account ? `Pay to ${escH(pay.bank.name)}, A/c ${escH(pay.bank.account)}, IFSC ${escH(pay.bank.ifsc)}. ` : '') + (pay.upi ? `UPI: ${escH(pay.upi)}. ` : '') + 'Mention the invoice number in the payment reference.' : '';
 }
@@ -391,6 +393,15 @@ async function loadWallet() {
   $('walRows').innerHTML = d.ledger.map(t => `<tr><td>${new Date(t.at).toLocaleString('en-IN')}</td><td>${escH(t.desc)}${t.reference ? ' · ' + escH(t.reference) : ''}</td><td style="color:${t.amount < 0 ? '#b23a2c' : '#1f7a6c'}">${t.type === 'topup_request' ? 'waiting for confirmation (' + rs(t.amount) + ')' : rs(t.amount)}</td><td>${t.balanceAfter != null ? rs(t.balanceAfter) : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="hint">Nothing yet.</td></tr>';
 }
 $('walSend').onclick = async () => { const r = await api('POST', '/api/wallet/topup-request', { amount: $('walAmt').value, reference: $('walRef').value }); say('walMsg', r.error || 'Sent. Praman will confirm and add the money.', !r.error); if (!r.error) { $('walAmt').value = ''; $('walRef').value = ''; loadWallet(); } };
+$('walOnBtn').onclick = async () => {
+  const amt = $('walOnAmt').value, o = await api('POST', '/api/wallet/pay/order', { amount: amt });
+  if (o.error) return say('walOnMsg', o.error, false);
+  if (!window.Razorpay) { await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://checkout.razorpay.com/v1/checkout.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }).catch(() => {}); }
+  if (!window.Razorpay) return say('walOnMsg', 'The payment window could not open. Check your internet and try again.', false);
+  new Razorpay({ key: o.pay.key, order_id: o.pay.orderId, amount: o.pay.amount, currency: 'INR', name: 'Praman by SatyaSakshi', description: 'Wallet top-up',
+    handler: async resp => { const c = await api('POST', '/api/wallet/pay/confirm', { orderId: o.orderId, ...resp }); say('walOnMsg', c.error || 'Payment received. Money added to your wallet.', !c.error); loadWallet(); },
+    modal: { ondismiss: () => say('walOnMsg', 'Payment window closed. If money was taken, it is added automatically within a few minutes.', true) } }).open();
+};
 $('walCsv').onclick = async e => { e.preventDefault(); const r = await fetch('/api/wallet/ledger.csv', { headers: H() }); const b = await r.blob(), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'wallet-ledger.csv'; a.click(); };
 loadWallet();
 </script>

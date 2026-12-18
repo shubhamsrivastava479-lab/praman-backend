@@ -41,7 +41,7 @@ async function rawRequest(path, body, { apiKey, authType = 'API-Key' }) {
 async function verifyDrivingLicence(dlNumber, dateOfBirth, credentials) {
   return gridlinesRequest(
     '/dl-api/fetch',
-    { driving_license_number: dlNumber, date_of_birth: dateOfBirth },
+    { driving_license_number: dlNumber, date_of_birth: String(dateOfBirth || '').replace(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/, (_, d, m, y) => `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`), consent: 'Y' },
     credentials, 'dl'
   );
 }
