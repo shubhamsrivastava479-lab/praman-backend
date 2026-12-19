@@ -15,7 +15,7 @@ router.post('/translate', async (req, res) => {
     const translated = await gemini.translateText(text, targetLang || 'English');
     res.json({ translated });
   } catch (err) {
-    res.status(500).json({ error: 'Translation is not available right now. Please try again.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Translation is not available right now. Please try again.' });
   }
 });
 
@@ -33,7 +33,7 @@ router.post('/translate-case/:caseId', async (req, res) => {
     await db.write();
     res.json({ translated: items.length });
   } catch (err) {
-    res.status(500).json({ error: 'Translation is not available right now. Please try again.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Translation is not available right now. Please try again.' });
   }
 });
 

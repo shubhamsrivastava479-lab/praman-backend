@@ -215,6 +215,10 @@ const PORT = process.env.PORT || 3000;
 function start(port = PORT) {
   if (process.env.PRAMAN_TEST !== '1') errlog.installProcessHandlers();
   return init().then(() => new Promise(resolve => {
+    // Render's load balancer keeps connections open for up to ~60s; Node's default (5s) makes it hit closed
+    // sockets and show random "502 Bad Gateway" errors. Keep connections a little longer than the balancer.
+    server.keepAliveTimeout = 65_000;
+    server.headersTimeout = 66_000;
     server.listen(port, () => {
       console.log(`Praman backend running on http://localhost:${port}`);
       console.log(`Shared WhatsApp webhook URL (same for every vendor):`);

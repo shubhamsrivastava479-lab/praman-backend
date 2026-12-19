@@ -12,7 +12,9 @@ function channels() {
   const wa = !!require('./wa-platform').account(db.data);
   return { whatsapp: wa, sms: sms.available() };
 }
+function prune() { const now = Date.now(); for (const [k, v] of store) if ((!v.exp || now > v.exp) && !(v.sends || []).some(t => now - t < 3600e3)) store.delete(k); }
 async function issue(kind, mobile, want) {
+  if (store.size > 500) prune();
   const m = mobile10(mobile);
   if (!m) return { status: 400, error: 'Enter a valid 10-digit mobile number.' };
   const ch = channels();

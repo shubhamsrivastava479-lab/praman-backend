@@ -211,7 +211,7 @@ function findForCode(identifier) {
   let list;
   if (id.includes('@')) list = db.data.users.filter(u => String(u.email || '').toLowerCase() === id);
   else { const m = mobileCode.mobile10(id); list = m ? db.data.users.filter(u => u.role === 'vendor_admin' && u.profile && mobileCode.mobile10(u.profile.mobile) === m) : []; }
-  list = list.filter(u => u.role !== 'super_admin' && !u.totpEnabled);
+  list = list.filter(u => u.role !== 'super_admin' && !u.totpEnabled && !(id.includes('@') && u.signupMethod === 'mobile'));
   return { id, user: list.length === 1 ? list[0] : null, byEmail: id.includes('@') };
 }
 router.post('/login-code/request', ipLimit({ windowMs: 15 * 60_000, max: 12, name: 'logc-req' }), async (req, res) => {

@@ -185,7 +185,7 @@ router.post('/:token/start', async (req, res) => {
     res.json({ turn: await withVoice(turn, c.aiCall.language, c) });
   } catch (err) {
     console.error('AI call start error:', err.message);
-    res.status(500).json({ error: 'Could not start the call. Please try again.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not start the call. Please try again.' });
   }
 });
 
@@ -257,7 +257,7 @@ router.post('/:token/turn', linkGate, upload.single('audio'), async (req, res) =
     res.json({ turn: { ...(await withVoice(turn, c.aiCall.language, c)), offerHuman }, heard: input.english || null, noisy });
   } catch (err) {
     console.error('AI call turn error:', err.message);
-    res.status(500).json({ error: 'Something went wrong. Please try again.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Something went wrong. Please try again.' });
   }
 });
 
@@ -306,7 +306,7 @@ router.post('/:token/photo', linkGate, upload.single('photo'), async (req, res) 
     res.json({ turn: await withVoice(turn, c.aiCall.language, c) });
   } catch (err) {
     console.error('AI call photo error:', err.message);
-    res.status(500).json({ error: 'Could not process the photo. Please try again.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not process the photo. Please try again.' });
   }
 });
 
@@ -351,7 +351,7 @@ router.post('/:token/burst', linkGate, upload.array('frames', 16), async (req, r
     res.json({ turn: await withVoice(turn, c.aiCall.language, c) });
   } catch (err) {
     console.error('AI call burst error:', err.message);
-    res.status(500).json({ error: 'Could not check the blink. Please try again.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not check the blink. Please try again.' });
   }
 });
 
@@ -391,7 +391,7 @@ router.post('/:token/advance', async (req, res) => {
     res.json({ turn: await withVoice(turn, c.aiCall.language, c) });
   } catch (err) {
     console.error('AI call advance error:', err.message);
-    res.status(500).json({ error: 'Something went wrong. Please try again.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Something went wrong. Please try again.' });
   }
 });
 
@@ -447,7 +447,7 @@ router.post('/:token/complete', async (req, res) => {
     res.json({ ok: true, decision: c.aiCall.decision });
   } catch (err) {
     console.error('AI call complete error:', err.message);
-    res.status(500).json({ error: 'Could not finish the call. Please try again.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not finish the call. Please try again.' });
   }
 });
 
@@ -481,7 +481,7 @@ router.post('/:token/recording', linkGate, cleanTmp, uploadVideo.single('recordi
     res.json({ ok: true });
   } catch (err) {
     console.error('AI call recording error:', err.message);
-    res.status(500).json({ error: 'Could not save the recording.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not save the recording.' });
   }
 });
 

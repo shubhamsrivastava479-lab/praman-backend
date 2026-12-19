@@ -491,7 +491,7 @@ router.get('/:id/ai-report.pdf', async (req, res) => {
     const buf = await require('../services/report-pdf').render(R, { logoDataUrl: vendor && vendor.logoDataUrl });
     require('../services/audit').log(req.user, 'report_pdf_downloaded', c.caseRef);
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${pdfName(R)}"` }).send(buf);
-  } catch (e) { console.error('PDF error:', e.message); res.status(500).json({ error: 'The PDF could not be made. Please try again.' }); }
+  } catch (e) { console.error('PDF error:', e.message); res.status(e.status || 500).json({ error: e.status ? e.message : 'The PDF could not be made. Please try again.' }); }
 });
 
 // Send the PDF to the insurer (or any address) by e-mail. Needs the mail server (SMTP_URL) to be set up.
@@ -514,7 +514,7 @@ router.post('/:id/email-report', async (req, res) => {
     db.data.custody.push({ id: uid('cust'), caseId: c.id, event: `Report PDF e-mailed to ${to}`, actor: req.user.email || 'agent', timestamp: new Date().toISOString() });
     await db.write();
     res.json({ ok: true });
-  } catch (e) { console.error('Email report error:', e.message); res.status(500).json({ error: 'The e-mail could not be sent.' }); }
+  } catch (e) { console.error('Email report error:', e.message); res.status(e.status || 500).json({ error: e.status ? e.message : 'The e-mail could not be sent.' }); }
 });
 
 router.post('/:id/ai-review', async (req, res) => {
@@ -678,7 +678,7 @@ router.post('/:id/generate-report', async (req, res) => {
     res.json(report);
   } catch (err) {
     console.error('Report generation error:', err.message);
-    res.status(500).json({ error: 'Could not generate the report right now. Please try again.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not generate the report right now. Please try again.' });
   }
 });
 
@@ -720,7 +720,7 @@ router.post('/:id/recording', cleanTmp, uploadVideo.single('recording'), async (
     res.json({ ok: true, fileUrl });
   } catch (err) {
     console.error('Recording upload error:', err.message);
-    res.status(500).json({ error: 'Could not save the recording. Please try again.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not save the recording. Please try again.' });
   }
 });
 

@@ -126,6 +126,8 @@ router.get('/settings', async (req, res) => {
   const s = db.data.platformSettings || {};
   res.json({
     geminiApiKey: mask(s.geminiApiKey || process.env.GEMINI_API_KEY),
+    anthropicApiKey: mask(s.anthropicApiKey || process.env.ANTHROPIC_API_KEY),
+    anthropicSource: s.anthropicApiKey ? 'dashboard' : (process.env.ANTHROPIC_API_KEY ? 'env' : 'not set'),
     aiVoice: s.aiVoice || process.env.AI_VOICE || 'gemini',
     geminiSource: s.geminiApiKey ? 'dashboard' : (process.env.GEMINI_API_KEY ? 'env' : 'not set'),
     gridlinesApiKey: mask(s.gridlinesApiKey || process.env.GRIDLINES_API_KEY),
@@ -151,7 +153,7 @@ router.get('/settings', async (req, res) => {
 
 router.post('/settings', async (req, res) => {
   const {
-    geminiApiKey, gridlinesApiKey, gridlinesAuthType,
+    geminiApiKey, anthropicApiKey, gridlinesApiKey, gridlinesAuthType,
     s3Endpoint, s3Bucket, s3AccessKeyId, s3SecretAccessKey, s3Region, s3PublicBaseUrl,
     cfTurnKeyId, cfTurnApiToken, turnUrl, turnUsername, turnCredential, aiVoice
   } = req.body;
@@ -159,6 +161,7 @@ router.post('/settings', async (req, res) => {
   db.data.platformSettings = db.data.platformSettings || {};
   const s = db.data.platformSettings;
   if (geminiApiKey) s.geminiApiKey = geminiApiKey;
+  if (anthropicApiKey) s.anthropicApiKey = String(anthropicApiKey).trim();
   if (aiVoice === 'gemini' || aiVoice === 'phone') s.aiVoice = aiVoice;
   if (gridlinesApiKey) s.gridlinesApiKey = gridlinesApiKey;
   if (gridlinesAuthType) s.gridlinesAuthType = gridlinesAuthType;
@@ -306,6 +309,12 @@ router.post('/test-email', async (req, res) => {
   res.json({ ok: r.ok, mode, from: process.env.MAIL_FROM || '(not set)', error: e.slice(0, 300), hint });
 });
 
+router.post('/test-claude', async (req, res) => {
+  const claude = require('../services/claude');
+  if (!(await claude.available())) return res.json({ ok: false, error: 'No Claude key is saved yet.' });
+  try { const r = await claude.generate({ contents: [{ parts: [{ text: 'Translate to Hindi: Please tell me your full name.' }] }] }, { light: true, timeoutMs: 25000 }); res.json({ ok: true, sample: r.candidates[0].content.parts[0].text.slice(0, 80), model: r._model }); }
+  catch (e) { res.json({ ok: false, error: String(e.message).replace(/sk-ant-[\w-]+/g, '***').slice(0, 300) }); }
+});
 router.post('/test-gemini', async (req, res) => {
   const gemini = require('../services/gemini');
   const out = {};
@@ -539,6 +548,7 @@ router.get('/health', async (req, res) => {
     cases: { open, overdue },
     keys: {
       gemini: !!(await getSetting('geminiApiKey', 'GEMINI_API_KEY')),
+      claude: !!(await getSetting('anthropicApiKey', 'ANTHROPIC_API_KEY')),
       gridlines: !!(await getSetting('gridlinesApiKey', 'GRIDLINES_API_KEY')),
       storage: await storage.isS3Configured(),
       publicBaseUrl: !!process.env.PUBLIC_BASE_URL && !/your-deployed/i.test(process.env.PUBLIC_BASE_URL),

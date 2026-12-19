@@ -83,7 +83,7 @@ router.post('/:caseId/speak', async (req, res) => {
     res.send(wav);
   } catch (err) {
     console.error('Speak error:', err.message);
-    res.status(500).json({ error: 'Could not generate voice prompt.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not generate voice prompt.' });
   }
 });
 
@@ -197,7 +197,7 @@ router.post('/:caseId/liveness-check', linkGate, upload.single('selfie'), async 
     res.json({ passed, ...result });
   } catch (err) {
     console.error('Liveness check error:', err.message);
-    res.status(500).json({ error: 'Could not process the liveness check. Please try again.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not process the liveness check. Please try again.' });
   }
 });
 
@@ -231,7 +231,7 @@ router.post('/:caseId/upload-document', linkGate, upload.single('document'), asy
     res.json({ ok: true, documentType: analysis.documentType });
   } catch (err) {
     console.error('Upload-document error:', err.message);
-    res.status(500).json({ error: 'Could not read the document. Please try a clearer photo.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not read the document. Please try a clearer photo.' });
   }
 });
 
@@ -267,7 +267,7 @@ router.post('/:caseId/upload-id', linkGate, upload.single('image'), async (req, 
     res.json({ documentType: analysis.documentType, extracted: analysis.visibleText });
   } catch (err) {
     console.error('Upload-ID error:', err.message);
-    res.status(500).json({ error: 'Could not read the document. Please try a clearer photo.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not read the document. Please try a clearer photo.' });
   }
 });
 
@@ -418,7 +418,7 @@ router.post('/:caseId/session-recording', linkGate, cleanTmp, uploadRec.single('
     res.json({ ok: true });
   } catch (err) {
     console.error('Session recording upload error:', err.message);
-    res.status(500).json({ error: 'Could not save the recording.' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not save the recording.' });
   }
 });
 

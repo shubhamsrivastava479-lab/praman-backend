@@ -19,6 +19,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // Calls one generateContent endpoint, trying each model in order.
 async function generate(models, body, label, opts = {}) {
+  try { return await generateGemini(models, body, label, opts); }
+  catch (err) {
+    // Gemini failed (or has no key): try Claude with the same request. Voice (TTS) has no Claude back-up.
+    const claude = require('./claude');
+    const friendly = e => {
+      // A clear message and status for the screen, instead of a generic crash (500).
+      if (/GEMINI_API_KEY is not set/.test(e.message) && !e.claudeTried) return Object.assign(new Error('AI is not set up yet. Add the Gemini (or Claude) key in Super Admin.'), { status: 503, cause: e });
+      if (/\b(429|503|overloaded|quota|RESOURCE_EXHAUSTED|timed? ?out|aborted)\b/i.test(e.message)) return Object.assign(new Error('AI is busy right now. Please try again in a minute.'), { status: 503, cause: e });
+      return e;
+    };
+    if (/TTS/i.test(label) || !(await claude.available())) throw friendly(err);
+    try {
+      const reply = await claude.generate(body, { light: models[0] === GEMINI_LIGHT_MODEL, timeoutMs: opts.timeoutMs ? Math.min(opts.timeoutMs, 25000) : 40000 });
+      require('./usage').record({ label: label + ' (Claude back-up)', model: reply._model, ok: true, reply });
+      return reply;
+    } catch (e2) {
+      require('./usage').record({ label: label + ' (Claude back-up)', model: 'claude', ok: false });
+      console.error(`AI back-up failed for ${label}:`, e2.message);
+      err.claudeTried = true;
+      throw friendly(/GEMINI_API_KEY is not set/.test(err.message) ? Object.assign(new Error(e2.message), { claudeTried: true }) : err);
+    }
+  }
+}
+async function generateGemini(models, body, label, opts = {}) {
   const apiKey = await getApiKey();
   const perTry = opts.timeoutMs || 25000;            // one request
   const deadline = Date.now() + (opts.budgetMs || 50000); // whole call, all models: never keep the customer waiting longer

@@ -119,6 +119,14 @@
     <p class="hint">These keys power every vendor's AI features and KYC checks — vendors never see them.</p>
 
     <div style="margin-bottom:14px;">
+      <label style="font-size:12.5px;font-weight:600;">Claude API Key (back-up when Gemini fails) <span class="source-tag" id="anthropicSourceTag"></span></label>
+      <div class="form-row" style="margin-top:6px;">
+        <input id="anthropicApiKey" placeholder="Leave blank to keep current key" type="password"><button type="button" onclick="testClaude()">Test Claude</button>
+      </div>
+      <div class="msg" id="claudeMsg"></div>
+    </div>
+
+    <div style="margin-bottom:14px;">
       <label style="font-size:12.5px;font-weight:600;">Gemini API Key <span class="source-tag" id="geminiSourceTag"></span></label>
       <div class="form-row" style="margin-top:6px;">
         <input id="geminiApiKey" placeholder="Leave blank to keep current key" type="password">
@@ -354,6 +362,7 @@ async function suspendVendor(id){
 async function loadSettings(){
   const res = await fetch('/api/super-admin/settings', { headers: authHeaders() });
   const s = await res.json();
+  document.getElementById('anthropicApiKey').placeholder = s.anthropicApiKey ? `Current: ${s.anthropicApiKey}` : 'Not set (optional back-up) — enter a key'; { const t = document.getElementById('anthropicSourceTag'); if (t) t.textContent = s.anthropicSource || ''; }
   document.getElementById('geminiApiKey').placeholder = s.geminiApiKey ? `Current: ${s.geminiApiKey}` : 'Not set — enter a key';
   document.getElementById('geminiSourceTag').textContent = s.geminiSource;
   if (document.getElementById('aiVoice')) document.getElementById('aiVoice').value = s.aiVoice || 'gemini';
@@ -460,15 +469,16 @@ async function saveStorageSettings(){
 
 async function saveSettings(){
   const geminiApiKey = document.getElementById('geminiApiKey').value.trim();
+  const anthropicApiKey = document.getElementById('anthropicApiKey').value.trim();
   const gridlinesApiKey = document.getElementById('gridlinesApiKey').value.trim();
   const gridlinesAuthType = document.getElementById('gridlinesAuthType').value.trim();
   const res = await fetch('/api/super-admin/settings', {
     method:'POST', headers: authHeaders({'Content-Type':'application/json'}),
-    body: JSON.stringify({ geminiApiKey, gridlinesApiKey, gridlinesAuthType, aiVoice: document.getElementById('aiVoice') ? document.getElementById('aiVoice').value : undefined })
+    body: JSON.stringify({ geminiApiKey, anthropicApiKey, gridlinesApiKey, gridlinesAuthType, aiVoice: document.getElementById('aiVoice') ? document.getElementById('aiVoice').value : undefined })
   });
   const data = await res.json();
   document.getElementById('settingsMsg').textContent = data.ok ? 'Saved.' : (data.error || 'Failed to save.');
-  document.getElementById('geminiApiKey').value = '';
+  document.getElementById('geminiApiKey').value = ''; document.getElementById('anthropicApiKey').value = '';
   document.getElementById('gridlinesApiKey').value = '';
   loadSettings();
 }
@@ -679,6 +689,11 @@ async function b2cSave(){
   const j = await r.json().catch(() => ({})), m = document.getElementById('b2cMsg');
   m.style.color = r.ok ? '#1f7a6c' : '#b23a2c'; m.textContent = r.ok ? '✓ Saved.' : (j.error || 'Could not save.');
   if (r.ok) { ['b2cRzSec','b2cRzWh','b2cHPw'].forEach(id => document.getElementById(id).value = ''); b2cLoad(); }
+}
+async function testClaude(){
+  const m = document.getElementById('claudeMsg'); m.style.color = '#667'; m.textContent = 'Testing...';
+  const r = await fetch('/api/super-admin/test-claude', { method: 'POST', headers: authHeaders({'Content-Type':'application/json'}), body: '{}' }); const d = await r.json().catch(() => ({}));
+  m.style.color = d.ok ? '#1f7a6c' : '#b23a2c'; m.textContent = d.ok ? 'Claude works (' + d.model + '): ' + d.sample : (d.error || 'Test failed.');
 }
 async function mkLoad(){
   const r = await fetch('/api/super-admin/marketing', { headers: authHeaders() }); if (!r.ok) return; const d = await r.json();

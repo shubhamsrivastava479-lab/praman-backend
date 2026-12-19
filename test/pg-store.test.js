@@ -12,7 +12,7 @@ test('database save: only changed records are written, and no second copy of the
 
   let r = await store.flush(data);
   assert.equal(r.upserted, 3); assert.equal(r.deleted, 0);                      // first save writes everything
-  for (const v of store.snap.values()) assert.match(v, /^\d+\|[A-Za-z0-9+/=]+$/); // fingerprint only, no JSON text
+  for (const v of store.snap.values()) assert.match(v, /^\d+\|[a-z0-9]+\|[a-z0-9]+$/); // fingerprint only, no JSON text
   r = await store.flush(data);
   assert.deepEqual(r, { upserted: 0, deleted: 0 });                              // nothing changed: nothing written
   data.users[1].email = 'new@d.in';

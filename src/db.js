@@ -51,7 +51,13 @@ const SEP = '\u0000';
 // What was last saved is remembered as "length|fingerprint" of each record, not as a second full copy of its text.
 // This halves the memory the saved data needs, and a save never holds the whole database as text at once.
 const crypto = require('crypto');
-const mark = json => json.length + '|' + crypto.createHash('sha1').update(json).digest('base64');
+// A fingerprint of one record, to see if it changed since the last save. Two fast 32-bit hashes + length
+// (about 4x faster than sha1; this runs over every record on every save, so it decides how fast saving is).
+const mark = json => {
+  let a = 2166136261, b = 5381;
+  for (let i = 0; i < json.length; i++) { const c = json.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) ^ c) | 0; }
+  return json.length + '|' + (a >>> 0).toString(36) + '|' + (b >>> 0).toString(36);
+};
 
 // ---------------------------------------------------------------- Postgres
 class PgStore {
@@ -115,14 +121,39 @@ class PgStore {
     }
   }
 
-  async flush(data) {
-    const seen = new Set(), up = [], del = [];
-    for (const [k, json] of PgStore.entries(data)) {
-      seen.add(k);
-      const m = mark(json);
-      if (this.snap.get(k) !== m) up.push([k, json, m]);
+  // Same keys as entries(), without turning records into text.
+  static *keys(data) {
+    for (const [col, val] of Object.entries(data || {})) {
+      if (Array.isArray(val)) {
+        const used = new Set();
+        let i = -1;
+        for (const rec of val) {
+          i++;
+          if (rec == null) continue;
+          let id = String(rec.id ?? rec.caseId ?? `idx_${i}`);
+          if (used.has(id)) { let n = 2; while (used.has(`${id}#${n}`)) n++; id = `${id}#${n}`; }
+          used.add(id);
+          yield [col + SEP + id];
+        }
+      } else if (val && typeof val === 'object') yield [col + SEP + '_'];
     }
-    for (const k of this.snap.keys()) if (!seen.has(k)) del.push(k);
+  }
+
+  async flush(data) {
+    const up = [], del = [];
+    let n = 0, same = 0;
+    for (const [k, json] of PgStore.entries(data)) {
+      const m = mark(json), old = this.snap.get(k);
+      if (old !== m) up.push([k, json, m]); else same++;
+      // let other requests run between chunks, so a big save never freezes the server
+      if (++n % 4000 === 0) await new Promise(r => setImmediate(r));
+    }
+    // Records that are gone: only look for them when the count says something was removed.
+    if (same + up.filter(u => this.snap.has(u[0])).length < this.snap.size) {
+      const seen = new Set();
+      for (const [k] of PgStore.keys(data)) seen.add(k);
+      for (const k of this.snap.keys()) if (!seen.has(k)) del.push(k);
+    }
     if (!up.length && !del.length) return { upserted: 0, deleted: 0 };
 
     const client = await this.pool.connect();

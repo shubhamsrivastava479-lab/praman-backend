@@ -7,6 +7,7 @@
   if (/PramanApp/i.test(navigator.userAgent)) return;
   var P = location.pathname;
   if (!(P === '/' || /^\/(login\.html|instant-checks|industries\/|blog|privacy\.html)/.test(P))) return;
+  try { if (localStorage.getItem('praman_token')) return; } catch (e) {}   // logged-in users are customers already
   var WA = 'https://wa.me/917065567277', t0 = Date.now(), shown = false, cfg = { exitPopup: true, banner: true, metaPixelId: '', googleTagId: '' };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -21,7 +22,7 @@
     '.prg-box input[type=text],.prg-box input[type=tel]{width:100%;box-sizing:border-box;padding:11px;border:1px solid #c8d3de;border-radius:8px;margin-bottom:8px;font-size:15px}' +
     '.prg-box label.c{display:flex;gap:8px;font-size:12.5px;color:#556;margin:4px 0 10px;align-items:flex-start}.prg-box button.go{width:100%;padding:12px;border:0;border-radius:8px;background:#0a4a7c;color:#fff;font-size:15px;font-weight:700;cursor:pointer}' +
     '.prg-x{position:absolute;top:8px;right:12px;border:0;background:none;font-size:24px;cursor:pointer;color:#667}.prg-m{font-size:13px;margin-top:8px;min-height:16px}' +
-    '.prg-bar{position:fixed;left:0;right:0;bottom:0;z-index:99990;background:#04345a;color:#fff;display:none;align-items:center;justify-content:center;gap:12px;padding:10px 44px 10px 14px;font:600 14px system-ui,sans-serif;flex-wrap:wrap;text-align:center}.prg-bar.on{display:flex}' +
+    '.prg-bar{position:fixed;left:0;right:0;bottom:0;z-index:99990;background:#04345a;color:#fff;display:none;align-items:center;justify-content:center;gap:12px;padding:10px 44px 10px 14px;font:600 14px system-ui,sans-serif;flex-wrap:wrap;text-align:center}.prg-bar.on{display:flex}body.prg-bar-on .pmc-btn{bottom:78px}' +
     '.prg-bar button.o{background:#f0a032;color:#1a1a1a;border:0;border-radius:6px;padding:8px 14px;font-weight:700;cursor:pointer}.prg-bar .x{position:absolute;right:10px;top:6px;background:none;border:0;color:#fff;font-size:22px;cursor:pointer}' +
     '.prg-ck{position:fixed;left:12px;bottom:12px;max-width:380px;z-index:99997;background:#fff;border:1px solid #c8d3de;border-radius:10px;padding:12px;font:13px system-ui,sans-serif;color:#33404c;box-shadow:0 6px 24px rgba(0,0,0,.18);display:none}.prg-ck.on{display:block}.prg-ck button{margin:8px 8px 0 0;padding:7px 12px;border-radius:6px;border:1px solid #0a4a7c;cursor:pointer;font-weight:600}.prg-ck .y{background:#0a4a7c;color:#fff}.prg-ck .n{background:#fff;color:#0a4a7c}';
   document.head.appendChild(css);
@@ -82,7 +83,7 @@
         .then(function (x) {
           if (!x.ok) { m.textContent = x.d.error || 'Could not send. Please try again.'; return; }
           m.style.color = '#1f7a6c'; m.textContent = 'Thank you! Our team will call you soon.'; set('pr_lead_done', '1'); done = true; track('Lead');
-          setTimeout(function () { bg.classList.remove('on'); var b = document.querySelector('.prg-bar'); if (b) b.remove(); }, 2500);
+          setTimeout(function () { bg.classList.remove('on'); var b = document.querySelector('.prg-bar'); if (b) b.remove(); document.body.classList.remove('prg-bar-on'); }, 2500);
         }).catch(function () { m.textContent = 'Could not reach the server. Please try again.'; });
     };
   }
@@ -115,9 +116,9 @@
     var tx = b.querySelector('.t'); tx.textContent = lines[0];
     setInterval(function () { i = (i + 1) % lines.length; tx.textContent = lines[i]; }, 4500);
     b.querySelector('.o').onclick = function () { openBox('banner'); };
-    b.querySelector('.x').onclick = function () { b.remove(); sset('pr_bar_x', '1'); };
+    b.querySelector('.x').onclick = function () { b.remove(); document.body.classList.remove('prg-bar-on'); sset('pr_bar_x', '1'); };
     document.body.appendChild(b);
-    setTimeout(function () { b.classList.add('on'); }, 20000);
+    setTimeout(function () { if (b.parentNode) { b.classList.add('on'); document.body.classList.add('prg-bar-on'); } }, 20000);
   }
 
   function start() {

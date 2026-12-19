@@ -52,14 +52,19 @@ test('register a firm with a mobile number, then log in with a code (mobile and 
   assert.equal(r.s, 403);
 
   // approved: log in by mobile code
-  const fresh = db.data.users.find(x => x.email === 'ravi@mobilefirm.in'); fresh.approved = true; fresh.status = 'approved';
+  const fresh = db.data.users.find(x => x.email === 'ravi@mobilefirm.in'); fresh.approved = true; fresh.status = 'approved'; await db.write();
   const mobileCode = require('../src/services/mobile-code');
+  // the email typed at mobile signup was never proved, so it cannot be used for code login
+  const mailsBefore = mails.length;
   r = await call('POST', '/api/auth/login-code/request', { identifier: 'ravi@mobilefirm.in', ...pic() });
-  assert.equal(r.s, 200); assert.equal(r.j.channel, 'email');
-  assert.equal(mails.at(-1).to, 'ravi@mobilefirm.in');
-  assert.equal((await call('POST', '/api/auth/login-code/verify', { identifier: 'ravi@mobilefirm.in', code: '123456' === mails.at(-1).text.match(/\b(\d{6})\b/)[1] ? '654321' : '123456' })).s, 400);
-  r = await call('POST', '/api/auth/login-code/verify', { identifier: 'ravi@mobilefirm.in', code: mails.at(-1).text.match(/\b(\d{6})\b/)[1] });
-  r = await call('POST', '/api/auth/login-code/verify', { identifier: 'ravi@mobilefirm.in', code: mails.at(-1).text.match(/\b(\d{6})\b/)[1] });
+  assert.equal(r.s, 200); assert.equal(mails.length, mailsBefore);
+  // log in with the mobile code (move the clock past the 30-second gap)
+  const realNow = Date.now; Date.now = () => realNow() + 31000;
+  try { r = await call('POST', '/api/auth/login-code/request', { identifier: '9876543210', ...pic() }); } finally { Date.now = realNow; }
+  assert.equal(r.s, 200); assert.equal(r.j.channel, 'whatsapp');
+  assert.equal((await call('POST', '/api/auth/login-code/verify', { identifier: '9876543210', code: sent.at(-1).code === '123456' ? '654321' : '123456' })).s, 400);
+  r = await call('POST', '/api/auth/login-code/verify', { identifier: '9876543210', code: sent.at(-1).code });
+  assert.equal(r.s, 200, JSON.stringify(r.j)); assert.ok(r.j.token); assert.equal(r.j.user.role, 'vendor_admin');
 
   // unknown account: same answer, no code sent
   const before = mails.length;
