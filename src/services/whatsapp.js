@@ -88,7 +88,7 @@ async function downloadMedia(mediaId, token) {
 // Turns Meta's error reply into a plain sentence that says what to fix.
 const HINTS = {
   132001: 'Template not found for this language. Open WhatsApp Manager > Message templates and check the template name and that its status is Approved.',
-  132000: 'The template needs exactly one variable {{1}} in its body (it carries the customer link).',
+  132000: 'The number of variables in the approved template does not match what Praman sent. Praman supports templates with 1 (link), 3 (name, reason, link) or 5 (name, insurer, purpose, firm, link) variables.',
   132005: 'The template text is too long after filling in the variable.',
   132007: 'Meta rejected the template content (policy).',
   132012: 'Template variable format is wrong.',

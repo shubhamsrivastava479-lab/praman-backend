@@ -45,9 +45,19 @@ function documentRows(c, evidence) {
         hasFile: !!e.fileUrl,
         url: /^image\//.test(e.mimeType || '') ? e.fileUrl || null : null,
         link: fileLink(c, e),
-        sha256: e.sha256 || ''
+        sha256: e.sha256 || '',
+        apiCheck: e.apiCheck ? apiView(e.apiCheck) : null
       };
     });
+}
+// The government-record check of a document, for the report (ID numbers in the answer are partly hidden).
+function apiView(a) {
+  const { redactIdsInText } = require('./security');
+  return {
+    label: a.label || '', status: a.status, text: a.text || '', message: a.message || '', at: a.at, apiSaid: a.apiSaid || '',
+    checks: (a.checks || []).map(x => ({ field: x.field, onDocument: x.onDocument, fromApi: x.fromApi, match: x.match })),
+    response: (a.response || []).slice(0, 120).map(r => ({ field: r.field, value: redactIdsInText(r.value) }))
+  };
 }
 
 function recordingRows(c, evidence) {

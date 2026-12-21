@@ -18,6 +18,12 @@ const REASON = {
   bgv_employee: { hi: 'नई नौकरी के लिए आपका बैकग्राउंड वेरिफ़िकेशन', en: 'your background verification for the new job' },
   personal_check: { hi: 'आपका पहचान वेरिफ़िकेशन', en: 'verifying your identity' }
 };
+// What the check is about, written to follow "for your ..." in the template.
+const SUBJECT = {
+  health_claim: 'health insurance claim', motor_claim: 'vehicle insurance claim',
+  pivc_life: 'new life insurance policy', pivc_term: 'new term insurance policy', pivc_health: 'new health insurance policy',
+  bgv_employee: 'background verification for your new job', personal_check: 'identity verification'
+};
 const NUMBER = { health_claim: ['क्लेम नं.', 'claim no.'], motor_claim: ['क्लेम नं.', 'claim no.'], bgv_employee: ['केस नं.', 'case no.'], personal_check: ['ऑर्डर नं.', 'order no.'] };
 const BRING = {
   health_claim: ['आधार, पैन, अस्पताल का डिस्चार्ज समरी और बिल', 'Aadhaar, PAN, hospital discharge summary and bills'],
@@ -37,8 +43,9 @@ function parts(c, firm) {
   const by = clean1(firm && firm.vendorName) || 'हमारी टीम';
   return {
     svc, name: clean1(c.insuredName) || 'ग्राहक', number: clean1(c.claimNo),
-    reasonHi: `${r.hi} (${nh} ${clean1(c.claimNo)})`, reasonEn: `${r.en} (${ne} ${clean1(c.claimNo)})`,
-    insurer, by, bring: BRING[svc] || BRING.pivc
+    reasonHi: clean1(c.claimNo) ? `${r.hi} (${nh} ${clean1(c.claimNo)})` : r.hi, reasonEn: clean1(c.claimNo) ? `${r.en} (${ne} ${clean1(c.claimNo)})` : r.en,
+    subject: (SUBJECT[svc] || 'insurance claim') + (clean1(c.claimNo) ? ` (${ne} ${clean1(c.claimNo)})` : ''),
+    insurer, by: clean1(firm && firm.vendorName), byHi: by, bring: BRING[svc] || BRING.pivc
   };
 }
 
@@ -50,7 +57,7 @@ function text(c, { firm, joinUrl, appUrl, kind = 'live' } = {}) {
   const forWhomEn = p.insurer ? ` on behalf of ${p.insurer}` : '';
   const hi = [
     `नमस्ते ${p.name} जी,`,
-    `${forWhom}${p.by} — ${p.reasonHi} के लिए आपसे एक छोटी वीडियो कॉल (10–15 मिनट) करनी है।`,
+    `${forWhom}${p.byHi} — ${p.reasonHi} के लिए आपसे एक छोटी वीडियो कॉल (10–15 मिनट) करनी है।`,
     kind === 'ai'
       ? 'आप यह कॉल अपने समय पर, नीचे दिए लिंक से कर सकते हैं। कॉल पर एक AI असिस्टेंट आपकी भाषा में कुछ सवाल पूछेगा।'
       : 'नीचे दिए लिंक से कॉल में जुड़ें, हमारे अधिकारी आपसे बात करेंगे।',
@@ -62,7 +69,7 @@ function text(c, { firm, joinUrl, appUrl, kind = 'live' } = {}) {
   ];
   const en = [
     `Hello ${p.name},`,
-    `${p.by}${forWhomEn} needs a short video call (10–15 minutes) for ${p.reasonEn}.`,
+    `${p.by || 'Our team'}${forWhomEn} needs a short video call (10–15 minutes) for ${p.reasonEn}.`,
     kind === 'ai'
       ? 'You can take this call at a time that suits you, from the link below. An AI assistant will ask a few questions in your language.'
       : 'Join from the link below and our officer will speak with you.',
@@ -78,10 +85,16 @@ function text(c, { firm, joinUrl, appUrl, kind = 'live' } = {}) {
 // Template to use outside the 24-hour window, with its parameters.
 function template(c, { firm, link, appUrl, fallbackName } = {}) {
   const s = followup.settingsOf(firm);
+  const links = appUrl ? `${link} (Android app for screen sharing, only if the officer asks: ${appUrl})` : link;
+  const p = parts(c, firm);
+  if (s.linkTemplate5) {
+    // {{1}} name, {{2}} insurance company / client, {{3}} what it is about, {{4}} firm doing the check, {{5}} link
+    return { name: s.linkTemplate5, params: [p.name, p.insurer || 'your insurer', p.subject, p.by || 'our verification team', clean1(links)] };
+  }
   if (s.linkTemplate) {
-    const p = parts(c, firm);
-    const links = appUrl ? `${link} (Android app for screen sharing, only if the officer asks: ${appUrl})` : link;
-    return { name: s.linkTemplate, params: [p.name, clean1(`${p.reasonHi} / ${p.reasonEn}`), clean1(links)] };
+    // {{2}} follows "for your": one clean English line with the insurer and the firm doing the check
+    const who = [p.insurer ? `with ${p.insurer}` : '', p.by ? `carried out by ${p.by}${p.insurer ? ' on their behalf' : ''}` : ''].filter(Boolean).join(', ');
+    return { name: s.linkTemplate, params: [p.name, clean1(who ? `${p.subject} ${who}` : p.subject), clean1(links)] };
   }
   return { name: fallbackName || s.reminderTemplate, params: [link] };
 }
@@ -107,10 +120,38 @@ async function eachRecipient(c, which, send) {
   return { sent, failed };
 }
 
+// The same message in the three template shapes Praman knows.
+function paramsFor(count, c, opts) {
+  const p = parts(c, opts.firm);
+  const links = clean1(opts.appUrl ? `${opts.link} (Android app for screen sharing, only if the officer asks: ${opts.appUrl})` : opts.link);
+  if (count === 1) return [links];
+  if (count === 5) return [p.name, p.insurer || 'your insurer', p.subject, p.by || 'our verification team', links];
+  if (count === 3) {
+    const who = [p.insurer ? `with ${p.insurer}` : '', p.by ? `carried out by ${p.by}${p.insurer ? ' on their behalf' : ''}` : ''].filter(Boolean).join(', ');
+    return [p.name, clean1(who ? `${p.subject} ${who}` : p.subject), links];
+  }
+  return null;
+}
+// How many variables each template really has, learnt from Meta's answer (so it is asked only once).
+const learnt = new Map();
+const expectedCount = e => { const m = /expected number of params \((\d+)\)/i.exec(String(e && e.message)); return m ? Number(m[1]) : null; };
+
 async function sendTemplate(c, account, opts = {}) {
   const wa = require('./whatsapp');
   const t = template(c, opts);
-  const r = await eachRecipient(c, opts.to, n => wa.sendTemplateMessage(n, t.name, account, 'en', [{ type: 'body', parameters: t.params.map(x => ({ type: 'text', text: x })) }]));
+  const send = params => eachRecipient(c, opts.to, n => wa.sendTemplateMessage(n, t.name, account, 'en', [{ type: 'body', parameters: params.map(x => ({ type: 'text', text: x })) }]));
+  let params = (learnt.has(t.name) && paramsFor(learnt.get(t.name), c, opts)) || t.params;
+  let r;
+  try { r = await send(params); }
+  catch (e) {
+    // The template in Meta has a different number of variables than Praman thought (for example it was
+    // edited from 3 to 5): send it again in the right shape instead of failing.
+    const n = e.metaCode === 132000 ? expectedCount(e) : null;
+    const again = n && n !== params.length ? paramsFor(n, c, opts) : null;
+    if (!again) throw e;
+    r = await send(again);
+    learnt.set(t.name, n);
+  }
   sendTemplate.last = r;
   return t.name;
 }
@@ -120,4 +161,4 @@ async function sendText(c, body, account, which) {
   return eachRecipient(c, which, n => wa.sendTextMessage(n, body, account));
 }
 
-module.exports = { text, template, sendTemplate, sendText, recipients, parts, REASON };
+module.exports = { text, template, paramsFor, sendTemplate, sendText, recipients, parts, REASON };

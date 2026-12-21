@@ -143,6 +143,23 @@
 <main class="page" id="page"><div class="loading">Loading report…</div></main>
 
 <script>
+// Government-record (API) check of one document: result, what was compared, and the full API answer.
+function apiCheckHtml(a, esc){
+  if(!a) return '';
+  const col = { verified:'#1f7a6c', mismatch:'#b23a2c', not_found:'#b23a2c' }[a.status] || '#6b7280';
+  const icon = { verified:'✓', mismatch:'✗', not_found:'✗' }[a.status] || '•';
+  const m = v => v === true ? '<b style="color:#1f7a6c">✓ Match</b>' : v === false ? '<b style="color:#b23a2c">✗ Different</b>' : '<span style="color:#888">—</span>';
+  const td = 'style="border:1px solid #e3e7ee;padding:4px 6px;vertical-align:top;"';
+  return `<div style="margin:8px 0;border:1px solid ${col};border-left:5px solid ${col};border-radius:8px;padding:8px 10px;background:#fff;">
+    <div style="font-weight:700;color:${col};">${icon} Government record check${a.label ? ' · ' + esc(a.label) : ''}: ${esc(a.text)}</div>
+    ${a.message ? `<div style="font-size:12px;color:#555;margin-top:3px;">${esc(a.message)}</div>` : ''}
+    ${a.apiSaid ? `<div style="font-size:12px;color:#555;margin-top:3px;">Record status: ${esc(a.apiSaid)}</div>` : ''}
+    ${(a.checks || []).length ? `<table style="border-collapse:collapse;width:100%;font-size:12px;margin-top:6px;"><tr><th ${td}>Detail</th><th ${td}>On the document</th><th ${td}>Government record</th><th ${td}>Result</th></tr>${a.checks.map(x => `<tr><td ${td}>${esc(x.field)}</td><td ${td}>${esc(x.onDocument)}</td><td ${td}>${esc(x.fromApi)}</td><td ${td}>${m(x.match)}</td></tr>`).join('')}</table>` : ''}
+    ${(a.response || []).length ? `<details open style="margin-top:6px;"><summary style="cursor:pointer;font-size:12px;font-weight:600;">Full API response (${a.response.length} fields)</summary><table style="border-collapse:collapse;width:100%;font-size:11.5px;margin-top:4px;">${a.response.map(r => `<tr><td ${td} width="38%">${esc(r.field)}</td><td ${td} style="border:1px solid #e3e7ee;padding:4px 6px;word-break:break-word;">${esc(r.value)}</td></tr>`).join('')}</table></details>` : ''}
+    ${a.at ? `<div style="font-size:11px;color:#888;margin-top:4px;">Checked ${esc(new Date(a.at).toLocaleString('en-IN'))}</div>` : ''}
+  </div>`;
+}
+
 const qs = new URLSearchParams(location.search);
 const caseId = qs.get('case'), shareToken = qs.get('token');
 const authToken = (() => { try { return localStorage.getItem('praman_token'); } catch { return null; } })();
@@ -283,6 +300,7 @@ function render(){
         <div class="dlink">${x.hasFile ? openLink(x.link, x.kind === 'Video' ? '▶ Watch video' : x.kind === 'Voice note' ? '▶ Play voice note' : 'Open file') : ''}</div></div>
       ${x.url && /^https:\/\/|^\/(f|media)\//.test(x.url) ? `<div class="drow"><span>Picture</span><p><a href="${esc(abs(x.link || x.url))}" target="_blank" rel="noopener"><img src="${esc(x.url)}" alt="" loading="lazy" style="max-width:240px;max-height:170px;border:1px solid var(--line);border-radius:4px;"></a></p></div>` : ''}
       ${x.caption && x.caption !== x.title ? `<div class="drow"><span>Customer's message</span><p>${esc(x.caption)}</p></div>` : ''}
+      ${x.apiCheck ? `<div class="drow"><span>Government record check</span><div style="flex:1">${apiCheckHtml(x.apiCheck, esc)}</div></div>` : ''}
       ${x.keyDetails ? `<div class="drow"><span>${x.kind === 'Video' ? 'What the video shows' : 'Key details'}</span><p>${esc(x.keyDetails).replace(/\n/g, '<br>')}</p></div>` : ''}
       ${x.text ? `<div class="drow"><span>${x.kind === 'Video' || x.kind === 'Voice note' ? 'What was said' : 'Text in the document'}${x.language ? ' (' + esc(x.language) + ')' : ''}</span><p class="dtext">${esc(x.text)}</p></div>` : ''}
       ${x.english ? `<div class="drow"><span>English translation</span><p class="dtext">${esc(x.english)}</p></div>` : ''}

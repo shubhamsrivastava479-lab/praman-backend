@@ -118,6 +118,7 @@ router.post('/webhook', async (req, res) => {
           const read = await require('../services/usage').run({ caseId: item.caseId || null, firmId: item.vendorId }, () => docReader.processMedia({ buffer, mimeType: mt, msgType: msg.type }));
           item.analysis = read.analysis;
           item.transcript = read.transcript;
+          item.docExtract = require('../services/doc-verify').keepExtract(read.idExtract);   // PAN / DL / RC: checked with the API after saving
           if (item.aiActive && read.idExtract) { item.idExtract = read.idExtract; item.idBuffer = buffer; }
 
           const ext = (String(read.storeMime || mt).split('/')[1] || 'bin').split(';')[0].replace('jpeg', 'jpg');
@@ -135,6 +136,7 @@ router.post('/webhook', async (req, res) => {
     }
 
     // Phase 2 — quick save on a fresh copy of the database.
+    const toVerify = [];
     await db.read();
     for (const it of prepared) {
       const msg = it.msg;
@@ -147,7 +149,7 @@ router.post('/webhook', async (req, res) => {
           id: it.evidenceId, caseId: null, vendorId: it.vendorId, unassigned: true,
           source: 'whatsapp', type: msg.type, sender: msg.from, senderName: msg.fromName, waMessageId: msg.id || null,
           fileUrl: it.fileUrl, mimeType: it.mimeType, fileName: it.fileName, size: it.size, caption: it.caption,
-          sha256: it.sha256, storedSha256: it.storedSha256, analysis: it.analysis,
+          sha256: it.sha256, storedSha256: it.storedSha256, analysis: it.analysis, docExtract: it.docExtract || undefined,
           transcript: it.transcript || null, receivedAt
         });
         continue;
@@ -162,7 +164,9 @@ router.post('/webhook', async (req, res) => {
         });
       }
 
+      if (it.docExtract) toVerify.push(it.evidenceId);
       db.data.evidence.push({
+        docExtract: it.docExtract || undefined,
         id: it.evidenceId,
         caseId: fresh.id,
         vendorId: fresh.vendorId,
@@ -200,6 +204,8 @@ router.post('/webhook', async (req, res) => {
       }
     }
     await db.write();
+    // PAN / driving licence / RC: check with the government-record API in the background, one at a time.
+    if (toVerify.length) (async () => { for (const id of toVerify) { try { await require('../services/doc-verify').verifyEvidence(id); } catch (e) { console.warn('Document check failed:', e.message); } } })();
   } catch (err) {
     console.error('Error processing WhatsApp webhook:', err);
   }

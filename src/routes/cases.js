@@ -173,7 +173,21 @@ router.post('/unassigned/:evId/assign', async (req, res) => {
   await db.read();
   const ev = db.data.evidence.find(e => e.id === req.params.evId && e.unassigned && e.vendorId === req.user.vendorRootId);
   if (!ev) return res.status(404).json({ error: 'Item not found' });
-  return moveEvidence(req, res, ev, null);
+  await moveEvidence(req, res, ev, null);
+  // a PAN / DL / RC attached to a case now: check it with the API
+  if (ev.docExtract && !ev.apiCheck) require('../services/doc-verify').verifyEvidence(ev.id).catch(e => console.warn('Document check failed:', e.message));
+});
+
+// Check one document with the government-record API again (for example after the API key was added).
+router.post('/:id/evidence/:evId/verify-doc', async (req, res) => {
+  await db.read();
+  const c = db.data.cases.find(x => x.id === req.params.id && x.vendorId === req.user.vendorRootId);
+  const ev = c && db.data.evidence.find(e => e.id === req.params.evId && e.caseId === c.id);
+  if (!ev) return res.status(404).json({ error: 'Document not found in this case' });
+  if (!ev.docExtract) return res.status(400).json({ error: 'This file is not a PAN card, driving licence or RC that could be read.' });
+  if (ev.apiCheck && ['verified', 'mismatch', 'not_found'].includes(ev.apiCheck.status) && !(req.body || {}).again) return res.json({ apiCheck: ev.apiCheck });
+  try { const a = await require('../services/doc-verify').verifyEvidence(ev.id, { by: req.user.email || 'vendor' }); res.json({ apiCheck: a }); }
+  catch (e) { res.status(502).json({ error: 'The check could not be done now. Please try again.' }); }
 });
 
 router.post('/:id/evidence/:evId/move', async (req, res) => {

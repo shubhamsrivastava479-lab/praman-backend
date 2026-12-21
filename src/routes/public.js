@@ -27,7 +27,8 @@ router.get('/case/:token', async (req, res) => {
   const rv = c.aiReview || null;
   res.json({
     firm: vendor ? vendor.vendorName || '' : '',
-    documents: documentRows(c, raw),
+    // shared link: ID numbers (PAN, Aadhaar) in the read text are partly hidden
+    documents: documentRows(c, raw).map(d => { const { redactIdsInText: h } = require('../services/security'); return { ...d, text: h(d.text), english: h(d.english), keyDetails: h(d.keyDetails) }; }),
     recordings: recordingRows(c, raw),
     chats: chatRows(c, raw),
     photos: photoRows(c, raw),

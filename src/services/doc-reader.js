@@ -70,7 +70,7 @@ async function processMedia({ buffer, mimeType, msgType }) {
       const d = await gemini.readDocument(forAi.toString('base64'), isImage ? 'image/jpeg' : mt);
       out.idExtract = {
         documentType: d.documentType, side: d.side || 'unknown', name: d.name || '', idNumber: d.idNumber || '',
-        dob: d.dob || '', gender: d.gender || '', fatherName: d.fatherName || '', address: d.address || '',
+        dob: d.dob || '', vehicleNo: d.vehicleNo || '', gender: d.gender || '', fatherName: d.fatherName || '', address: d.address || '',
         hasPhoto: !!d.hasPhoto, readable: d.readable !== false
       };
       const analysis = {

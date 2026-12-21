@@ -157,6 +157,23 @@
 </div>
 
 <script>
+// Government-record (API) check of one document: result, what was compared, and the full API answer.
+function apiCheckHtml(a, esc){
+  if(!a) return '';
+  const col = { verified:'#1f7a6c', mismatch:'#b23a2c', not_found:'#b23a2c' }[a.status] || '#6b7280';
+  const icon = { verified:'✓', mismatch:'✗', not_found:'✗' }[a.status] || '•';
+  const m = v => v === true ? '<b style="color:#1f7a6c">✓ Match</b>' : v === false ? '<b style="color:#b23a2c">✗ Different</b>' : '<span style="color:#888">—</span>';
+  const td = 'style="border:1px solid #e3e7ee;padding:4px 6px;vertical-align:top;"';
+  return `<div style="margin:8px 0;border:1px solid ${col};border-left:5px solid ${col};border-radius:8px;padding:8px 10px;background:#fff;">
+    <div style="font-weight:700;color:${col};">${icon} Government record check${a.label ? ' · ' + esc(a.label) : ''}: ${esc(a.text)}</div>
+    ${a.message ? `<div style="font-size:12px;color:#555;margin-top:3px;">${esc(a.message)}</div>` : ''}
+    ${a.apiSaid ? `<div style="font-size:12px;color:#555;margin-top:3px;">Record status: ${esc(a.apiSaid)}</div>` : ''}
+    ${(a.checks || []).length ? `<table style="border-collapse:collapse;width:100%;font-size:12px;margin-top:6px;"><tr><th ${td}>Detail</th><th ${td}>On the document</th><th ${td}>Government record</th><th ${td}>Result</th></tr>${a.checks.map(x => `<tr><td ${td}>${esc(x.field)}</td><td ${td}>${esc(x.onDocument)}</td><td ${td}>${esc(x.fromApi)}</td><td ${td}>${m(x.match)}</td></tr>`).join('')}</table>` : ''}
+    ${(a.response || []).length ? `<details open style="margin-top:6px;"><summary style="cursor:pointer;font-size:12px;font-weight:600;">Full API response (${a.response.length} fields)</summary><table style="border-collapse:collapse;width:100%;font-size:11.5px;margin-top:4px;">${a.response.map(r => `<tr><td ${td} width="38%">${esc(r.field)}</td><td ${td} style="border:1px solid #e3e7ee;padding:4px 6px;word-break:break-word;">${esc(r.value)}</td></tr>`).join('')}</table></details>` : ''}
+    ${a.at ? `<div style="font-size:11px;color:#888;margin-top:4px;">Checked ${esc(new Date(a.at).toLocaleString('en-IN'))}</div>` : ''}
+  </div>`;
+}
+
 const params = new URLSearchParams(location.search);
 const caseId = params.get('case');
 const token = localStorage.getItem('praman_token');
@@ -196,6 +213,8 @@ async function loadCase(){
     <tr>
       <td>D${i + 1}</td>
       <td><b>${esc(x.title)}</b><br><span style="color:#777;">${esc(x.kind)} · ${esc(x.source)} · ${new Date(x.at).toLocaleString('en-IN')} · ID ${esc(x.id)}</span>
+        ${x.url ? `<div style="margin-top:6px;"><img src="${esc(x.url)}" alt="" loading="lazy" style="max-width:220px;max-height:160px;border:1px solid #ddd;border-radius:4px;"></div>` : ''}
+        ${x.apiCheck ? apiCheckHtml(x.apiCheck, esc) : ''}
         ${x.keyDetails ? `<div style="margin-top:4px;white-space:pre-wrap;">${esc(x.keyDetails)}</div>` : ''}
         ${x.text ? `<div style="margin-top:4px;white-space:pre-wrap;color:#333;"><i>Text${x.language ? ' (' + esc(x.language) + ')' : ''}:</i> ${esc(x.text)}</div>` : ''}
         ${x.english ? `<div style="margin-top:4px;white-space:pre-wrap;"><i>English:</i> ${esc(x.english)}</div>` : ''}
