@@ -206,8 +206,8 @@ function connectSocket() {
   });
   socket.on('live-cmd', cmd => {
     if (cmd.type === 'reoffer') { officerHere = true; startOffer(); sendState(); }
-    if (cmd.type === 'ask-back-camera' && facing === 'user') askUser(T.askBack, () => flip());
-    if (cmd.type === 'ask-front-camera' && facing !== 'user') askUser(T.askFront, () => flip());
+    if (cmd.type === 'ask-back-camera') officerWants('environment');
+    if (cmd.type === 'ask-front-camera') officerWants('user');
   });
   socket.on('live-replaced', () => { ended = true; cleanup(); showEnd(T.replaced); });
   socket.on('disconnect', () => { if (!ended) $('net').style.display = 'block'; });
@@ -253,22 +253,59 @@ async function replaceVideo(track) {
   if (sender) await sender.replaceTrack(track);
 }
 
-async function flip() {
-  const want = facing === 'user' ? 'environment' : 'user';
+// Open one camera. Phones often cannot open a second camera while the first is still on, so the old
+// camera is stopped first; if 'exact' facing is not understood, the camera is picked by its name/list.
+async function openCam(want) {
+  const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+  try { return await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: want }, ...size } }); } catch {}
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: want }, width: { ideal: 1280 }, height: { ideal: 720 } } })
-      .catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: want } }));
-    const nt = s.getVideoTracks()[0];
-    if (!screenTrack) await replaceVideo(nt);
-    localStream.removeTrack(camTrack); camTrack.stop();
-    camTrack = nt; localStream.addTrack(nt);
-    facing = want;
-    $('local').classList.toggle('mirror', facing === 'user');
-    $('local').srcObject = new MediaStream([camTrack]);
-    sendState();
-  } catch { alert(T.flipFail); }
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    const back = /back|rear|environment|world|पीछे/i;
+    const pick = want === 'environment' ? (cams.find(d => back.test(d.label)) || (cams.length > 1 ? cams[cams.length - 1] : null))
+                                        : (cams.find(d => /front|user|face/i.test(d.label)) || cams[0]);
+    if (pick && pick.deviceId) return await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: pick.deviceId }, ...size } });
+  } catch {}
+  return navigator.mediaDevices.getUserMedia({ video: { facingMode: want, ...size } });
 }
-$('flipBtn').addEventListener('click', flip);
+let flipping = false;
+async function flip(toWant) {
+  const want = toWant || (facing === 'user' ? 'environment' : 'user');
+  if (flipping || want === facing) return true;
+  flipping = true;
+  const was = facing;
+  try {
+    if (camTrack) { localStream.removeTrack(camTrack); camTrack.stop(); }
+    let s;
+    try { s = await openCam(want); }
+    catch (e) { s = await openCam(was); facing = was; throw e; }      // could not switch: bring the old camera back
+    finally {
+      if (s) {
+        const nt = s.getVideoTracks()[0];
+        camTrack = nt; localStream.addTrack(nt);
+        if (!screenTrack) await replaceVideo(nt);
+        $('local').srcObject = new MediaStream([camTrack]);
+      }
+    }
+    // the phone may still have given the other camera: read what it really is
+    const real = (camTrack.getSettings && camTrack.getSettings().facingMode) || want;
+    facing = real === 'user' || real === 'environment' ? real : want;
+    $('local').classList.toggle('mirror', facing === 'user');
+    sendState();
+    return true;
+  } catch {
+    sendState();
+    if (socket && socket.connected) socket.emit('live-state', { location: lastLoc, facing, sharing: !!screenTrack, language, cameraError: 'switch_failed', at: new Date().toISOString() });
+    return false;
+  } finally { flipping = false; }
+}
+async function flipByTap() { if (!(await flip())) alert(T.flipFail); }
+// The officer asked for a camera: switch at once; if the phone needs the customer's tap, ask them.
+async function officerWants(want) {
+  if (facing === want) { sendState(); return; }
+  if (await flip(want)) return;
+  askUser(want === 'environment' ? T.askBack : T.askFront, async () => { if (!(await flip(want))) alert(T.flipFail); });
+}
+$('flipBtn').addEventListener('click', flipByTap);
 
 $('micBtn').addEventListener('click', () => {
   micOn = !micOn; localStream.getAudioTracks().forEach(t => t.enabled = micOn);

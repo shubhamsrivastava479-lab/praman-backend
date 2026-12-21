@@ -208,7 +208,7 @@ function connect() {
     } catch (e) { console.warn('signal', e); }
   });
   socket.on('live-caption', c => { if (capOn) capShow(c); });
-  socket.on('live-state', s => { custState = { ...custState, ...s }; setCust('joined'); });
+  socket.on('live-state', s => { custState = { ...custState, ...s, cameraError: s.cameraError || null }; setCust(custStatus === 'connected' ? null : 'joined'); });
   socket.on('live-replaced', () => { $('wait').style.display = 'flex'; $('wait').textContent = 'This call was opened in another tab.'; });
 }
 
@@ -248,7 +248,7 @@ function setCust(status) {
     ${custState.language ? `<div><span>Language:</span> ${esc(custState.language)}</div>` : ''}
     ${custStatus === 'none' ? '' : `
     <div><span>Location:</span> ${l ? `<a style="color:#9EC1FF" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${Number(l.latitude)},${Number(l.longitude)}">${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</a> (±${Math.round(l.accuracy || 0)} m)` : 'not shared'}</div>
-    <div><span>Camera:</span> ${custState.sharing ? 'sharing screen' : custState.facing === 'environment' ? 'back camera' : 'front camera'}</div>
+    <div><span>Camera:</span> ${custState.sharing ? 'sharing screen' : custState.facing === 'environment' ? 'back camera' : 'front camera'}${custState.cameraError ? ' <span style="color:#ffb4a8">(could not switch; the customer was asked to tap)</span>' : (camAsked && Date.now() - camAsked < 8000 ? ' <span style="color:#ffd27a">(switching…)</span>' : '')}</div>
     <div><span>Last update:</span> ${custState.at ? new Date(custState.at).toLocaleTimeString('en-IN') : '—'}</div>`}`;
 }
 
@@ -349,8 +349,10 @@ $('capBtn').onclick = () => {
 // ---- controls ----
 $('micBtn').onclick = () => { if (!local) return; const on = !local.getAudioTracks()[0]?.enabled; local.getAudioTracks().forEach(t => t.enabled = on); $('micBtn').classList.toggle('off', !on); $('micBtn').textContent = on ? 'Mute' : 'Unmute'; };
 $('camBtn').onclick = () => { const t = local && local.getVideoTracks()[0]; if (!t) return; t.enabled = !t.enabled; $('camBtn').classList.toggle('off', !t.enabled); $('camBtn').textContent = t.enabled ? 'Camera off' : 'Camera on'; };
-$('backBtn').onclick = () => socket.emit('live-cmd', { type: 'ask-back-camera' });
-$('frontBtn').onclick = () => socket.emit('live-cmd', { type: 'ask-front-camera' });
+let camAsked = 0;
+function askCam(type) { camAsked = Date.now(); custState.cameraError = null; socket.emit('live-cmd', { type }); setCust(); setTimeout(() => setCust(), 8100); }
+$('backBtn').onclick = () => askCam('ask-back-camera');
+$('frontBtn').onclick = () => askCam('ask-front-camera');
 $('mediaRetry').onclick = () => getMedia();
 $('reconBtn').onclick = () => socket.emit('live-cmd', { type: 'reoffer' });
 $('msgBtn').onclick = async () => { try { await navigator.clipboard.writeText(custMsg || $('link').value); $('linkMsg').textContent = 'Message copied. Paste it in WhatsApp.'; } catch { $('linkMsg').textContent = 'Could not copy. Open "See the message" and copy it by hand.'; } };
