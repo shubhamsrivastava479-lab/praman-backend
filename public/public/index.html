@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Praman — Agent Dashboard</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#04345a">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  body{font-family:system-ui,sans-serif;background:#f1f3f5;margin:0;color:#10151f;}
+  .shell{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+  .sidebar{background:#10151f;color:#e8eaf0;padding:20px 20px 64px;position:relative;}
+  .sidebar h1{font-size:18px;margin:0 0 4px;}
+  .navbtn{display:block;width:100%;text-align:left;background:#1a2130;color:#e8eaf0;border:none;padding:9px 10px;border-radius:7px;margin-bottom:8px;font-size:12.5px;cursor:pointer;}
+  .navbtn.active{background:#c8781f;color:#fff;}
+  .case-item{padding:10px;border-radius:8px;cursor:pointer;margin-bottom:6px;background:#1a2130;font-size:13px;}
+  .case-item:hover{background:#232c3f;}
+  .main{padding:26px 34px;max-width:900px;}
+  input,select,button,textarea{font-family:inherit;font-size:13px;}
+  .form-row{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;}
+  input,select{padding:8px 10px;border:1px solid #dde1e6;border-radius:6px;flex:1;min-width:140px;}
+  button{padding:9px 14px;border:none;border-radius:6px;background:#c8781f;color:#fff;font-weight:600;cursor:pointer;}
+  button.secondary{background:#10151f;}
+  button.link{background:#1f7a6c;}
+  button.danger{background:#b23a2c;padding:5px 10px;font-size:11px;}
+  .card{background:#fff;border:1px solid #dde1e6;border-radius:10px;padding:16px;margin-bottom:16px;}
+  .evidence-item{border-bottom:1px solid #f0f1f3;padding:8px 0;font-size:12.5px;}
+  .custody-item{font-family:monospace;font-size:11.5px;color:#555;padding:4px 0;}
+  .tag{font-size:10px;background:#dcefec;color:#1f7a6c;padding:2px 6px;border-radius:5px;margin-left:6px;}
+  .wa-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f0f1f3;font-size:13px;}
+  .hint{font-size:11.5px;color:#888;line-height:1.5;margin-top:6px;}
+  code{background:#f1f3f5;padding:2px 5px;border-radius:4px;font-size:11.5px;}
+  .ws-switch{display:grid;gap:6px;margin:0 0 14px;}
+  .ws-btn{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:#1a2130;color:#e8eaf0;border:1px solid #2b3446;padding:8px 10px;border-radius:8px;font-size:12.5px;cursor:pointer;font-weight:600;}
+  .ws-btn.active{background:#fff;color:#10151f;border-color:#fff;}
+  .ws-head{display:flex;gap:14px;align-items:flex-start;border-radius:12px;padding:16px 18px;margin-bottom:16px;color:#fff;background:var(--ws,#10151f);}
+  .ws-head .ic{font-size:30px;line-height:1;}
+  .ws-head h2{margin:0;font-size:19px;} .ws-head p{margin:4px 0 0;font-size:12.5px;opacity:.88;line-height:1.5;}
+  .ws-head .price{margin-left:auto;background:rgba(255,255,255,.18);border-radius:8px;padding:6px 10px;font-size:12px;white-space:nowrap;}
+  .ws-motor{display:none;}
+  body[data-svc="motor_claim"] .ws-motor, body[data-svc="all"] .ws-motor{display:flex;}
+  .ws-pivc-only, .ws-motor-only{display:none;}
+  body[data-svc="pivc_life"] .ws-pivc-only, body[data-svc="pivc_term"] .ws-pivc-only, body[data-svc="pivc_health"] .ws-pivc-only, body[data-svc="all"] .ws-pivc-only{display:block;}
+  body[data-svc="motor_claim"] .ws-motor-only, body[data-svc="all"] .ws-motor-only{display:block;}
+  .flow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+  .flow button{background:#fff;color:#10151f;border:1px solid #dde1e6;padding:8px 12px;font-size:12px;border-radius:9px;text-align:left;font-weight:600;}
+  .flow button b{display:block;font-size:19px;line-height:1.1;}
+  .flow button.bad b{color:#b23a2c;} .flow button.warn b{color:#8a5416;}
+  .flow button.on{border-color:#c8781f;box-shadow:0 0 0 2px #f4e3cc;}
+  .pill{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;margin-left:4px;}
+  .pill.over{background:#f6e0db;color:#7a1f1f;} .pill.soon{background:#f4e3cc;color:#8a5416;}
+  .view{display:none;}
+  .view.active{display:block;}
+  .ai-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:8px;}
+  .ai-photos figure{margin:0;background:#f6f7f9;border:1px solid #e6e8ec;border-radius:8px;overflow:hidden;}
+  .ai-photos img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;background:#dfe2e8;}
+  .ai-photos figcaption{font-size:11px;padding:6px 7px;line-height:1.35;color:#444;}
+  .ai-photos figcaption b{display:block;font-size:11.5px;color:#10151f;}
+  .ai-photos a{font-size:11px;}
+  .result-pass{color:#1f7a6c;} .result-bad{color:#b23a2c;} .result-mid{color:#8a5416;}
+  .fold-hide{display:none!important;}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+  .toolbar button{padding:9px 16px;font-size:13px;}
+  details.help{margin:8px 0;font-size:12.5px;color:#555;} details.help summary{cursor:pointer;color:#1f6fd1;}
+  /* case list in the main area */
+  .ct-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;}
+  .ct-bar select,.ct-bar input{flex:0 1 auto;min-width:0;}
+  .ct-bar input[type=search]{flex:1 1 180px;}
+  .ct-chip{background:#fff;color:#10151f;border:1px solid #dde1e6;padding:6px 10px;font-size:12px;border-radius:999px;font-weight:600;}
+  .ct-chip.on{background:#10151f;color:#fff;border-color:#10151f;}
+  .ct-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  .ct-table th{text-align:left;font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.03em;padding:8px 6px;border-bottom:1px solid #e6e8ec;white-space:nowrap;}
+  .ct-table td{padding:9px 6px;border-bottom:1px solid #f0f1f3;vertical-align:top;}
+  .ct-table tbody tr{cursor:pointer;} .ct-table tbody tr:hover{background:#f7f8fa;}
+  .ct-ref{font-size:11px;color:#c8781f;font-weight:700;}
+  .st{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap;}
+  .st.open{background:#e2e8fb;color:#2b3a8c;} .st.done{background:#dcefec;color:#1f7a6c;} .st.rev{background:#f4e3cc;color:#8a5416;} .st.late{background:#f6e0db;color:#7a1f1f;}
+  .ct-more{font-size:12px;color:#6b7280;margin-top:8px;}
+  @media (max-width: 820px){ .ct-hide-m{display:none;} }
+  /* foldable case sections */
+  .fold-btn{background:#eef0f4;color:#10151f;border:1px solid #dde1e6;width:24px;height:24px;padding:0;line-height:20px;font-size:16px;border-radius:6px;margin-right:8px;flex:none;vertical-align:middle;}
+  .card.folded > .fold-body{display:none;}
+  .card.folded{padding-top:12px;padding-bottom:12px;}
+  .fold-head{cursor:pointer;}
+  .case-nav{display:flex;gap:6px;flex-wrap:wrap;margin:-6px 0 14px;position:sticky;top:0;z-index:5;background:#f1f3f5;padding:8px 0;}
+  .case-nav button{background:#fff;color:#10151f;border:1px solid #dde1e6;padding:5px 10px;font-size:11.5px;border-radius:999px;font-weight:600;}
+  .case-nav .act{background:#10151f;color:#fff;border-color:#10151f;}
+  .flag-list{margin:6px 0 0;padding-left:18px;font-size:12px;color:#8a2a1f;line-height:1.55;}
+  .kv{display:inline-block;background:#f1f3f5;border-radius:5px;padding:1px 6px;margin:2px 4px 2px 0;font-size:11.5px;font-style:normal;color:#333;}
+  @media (max-width: 820px){
+    .shell{grid-template-columns:1fr;}
+    .sidebar{padding:16px;}
+    .sidebar > div[style*="absolute"]{position:static!important;margin-top:10px;}
+    .main{padding:16px;}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="sidebar">
+    <h1 style="display:flex;justify-content:space-between;align-items:center;"><span style="background:#fff;border-radius:8px;padding:3px 8px;display:inline-flex;align-items:center;vertical-align:middle;"><img src="/logo-compact.png" alt="Praman" style="height:30px;width:auto;"></span> <button id="bell" class="secondary" onclick="toggleBell()" title="Notifications" aria-label="Notifications" style="padding:3px 9px;font-size:14px;position:relative;">🔔<span id="bellN" style="display:none;position:absolute;top:-6px;right:-6px;background:#e5484d;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px;"></span></button></h1>
+    <div id="bellBox" style="display:none;background:#1a2130;border:1px solid #2b3446;border-radius:8px;max-height:260px;overflow:auto;margin-bottom:10px;font-size:12px;"></div>
+    <div style="font-size:11.5px;color:#aab;margin-bottom:14px;" id="vendorLabel"></div>
+    <div class="ws-switch" id="wsSwitch"></div>
+    <button class="navbtn active" id="navCases" onclick="showView('cases')">Cases</button>
+    <button class="navbtn" id="navTeam" onclick="showView('team')" style="display:none;">Team</button>
+    <button class="navbtn" id="navPerf" onclick="showView('performance')">Performance</button>
+    <a class="navbtn" href="/fraud.html" style="text-decoration:none;box-sizing:border-box;">🛡️ Fraud dashboard</a>
+    <a class="navbtn" id="navSettings" href="/settings.html" style="display:none;text-decoration:none;box-sizing:border-box;">⚙️ Settings</a>
+    <input id="caseSearch" placeholder="Search: case no., claim no., name, mobile" oninput="renderCaseList()" style="width:100%;margin-top:14px;box-sizing:border-box;background:#1a2130;border:1px solid #2b3446;color:#e8eaf0;">
+    <div id="caseList" style="margin-top:10px;"></div>
+    <div style="position:absolute;bottom:16px;left:16px;">
+      <button class="secondary" onclick="logout()" style="padding:6px 12px;font-size:11.5px;">Log out</button>
+    </div>
+  </div>
+  <div class="main">
+
+    <div id="view-cases" class="view active">
+      <div id="flowStrip" style="display:none;"></div>
+      <div class="ws-head" id="wsHead" style="display:none;"></div>
+      <div class="card" id="noPlanBox" style="display:none;"><b>No service in your plan yet</b><div class="hint">Your firm's Praman plan does not include any verification or investigation service yet. Please contact Praman to activate the services you need.</div></div>
+      <div class="toolbar" id="caseToolbar">
+        <button onclick="toggleCard('newCaseCard')">➕ New case</button>
+        <button class="secondary" onclick="toggleCard('bulkCard')">📥 Bulk upload (Excel)</button>
+      </div>
+      <div class="card fold-hide" id="newCaseCard">
+        <b id="newCaseTitle">New case</b>
+        <div class="form-row" style="margin-top:10px;">
+          <select id="serviceSelect" title="Service" onchange="applyFormFor(this.value)"></select>
+          <select id="caseTypeSelect" style="display:none;">
+            <option value="claim_investigation">Claim Investigation</option>
+            <option value="policy_verification">Policy Issuance Verification (PIVC)</option>
+          </select>
+          <select id="policyTypeSelect" title="Policy type" style="display:none;">
+            <option value="life">Life insurance</option>
+            <option value="term">Term insurance</option>
+          </select>
+          <select id="modeSelect" title="How the customer is verified">
+            <option value="executive">Executive call / self-verification</option>
+            <option value="full_automation">Full automation (AI voice call)</option>
+          </select>
+          <input id="claimNo" placeholder="Claim / Policy No.">
+          <input id="insuredName" placeholder="Insured name">
+          <input id="whatsappNumber" placeholder="Field WhatsApp number (10 digits)">
+          <input id="altNumber" placeholder="Alternate number (optional)">
+          <input id="policyValue" type="number" placeholder="Policy/claim value (₹, optional)">
+        </div>
+        <div class="form-row ws-motor" id="motorRow">
+          <input id="vehicleNo" placeholder="Vehicle registration no. (e.g. UP16AB1234)">
+          <input id="district" placeholder="District / place of incident">
+        </div>
+        <details class="help"><summary>ℹ️ How these modes work</summary><div class="hint ws-pivc-only"><b>Full automation (policy verification):</b> the customer gets a WhatsApp link, joins a video call whenever free, and an AI voice agent does the whole verification: tells the customer it is an AI-assisted call, confirms details, takes a face photo and eye-blink check, a full-body photo standing and sitting (each with date, time and lat/long), reads Aadhaar/PAN sent on WhatsApp and asks the verification questions. Term policies get extra questions (sum assured, other policies, family history, medical tests…). The customer can tap "Talk to a person" anytime.</div>
+        <div class="hint ws-motor-only"><b>Full automation (motor claim):</b> the AI voice agent confirms the claim and vehicle details, takes a face photo and eye-blink check, reads Aadhaar/PAN sent on WhatsApp, asks about the loss, police/FIR and witnesses, and asks the customer to search their WhatsApp (accident, theft, police, vehicle number) and send screenshots. Use <b>📹 Live video call</b> in the case to see the vehicle yourself.</div>
+        <div class="hint">If policy/claim value is above ₹10,00,000, self-verification is disabled for that case — only a live executive call is allowed.</div>
+        </details>
+        <button onclick="createCase()">Create case</button>
+      </div>
+
+      <div class="card fold-hide" id="bulkCard">
+        <b id="bulkTitle">Bulk upload cases (Excel/CSV)</b>
+        <p style="font-size:12px;color:#666;" id="bulkCols"></p>
+        <div class="form-row">
+          <input type="file" id="bulkFile" accept=".xlsx,.xls,.csv">
+          <select id="bulkMode">
+            <option value="executive">Mode: Executive call / self-verification</option>
+            <option value="full_automation">Mode: Full automation (AI voice call)</option>
+          </select>
+          <select id="bulkPolicyType" title="Policy type when the Excel has no policyType column" style="display:none;">
+            <option value="life">PIVC default: Life insurance</option>
+            <option value="term">PIVC default: Term insurance</option>
+          </select>
+          <input id="bulkTemplateName" placeholder="WhatsApp template name" value="claim_investigation_intake">
+        </div>
+        <button onclick="bulkUpload()">Upload & send call links</button>
+        <div id="bulkResults" style="margin-top:10px;"></div>
+      </div>
+      <div class="card" id="unassignedBox" style="display:none;"></div>
+      <div id="caseTable"></div>
+      <div id="caseDetail"></div>
+    </div>
+
+    <div id="view-team" class="view">
+      <div class="card">
+        <h2 style="margin-top:0;">Team</h2>
+        <p style="font-size:12.5px;color:#555;">Add an agent login per person handling calls. Agents share your company's cases and WhatsApp connection — so multiple calls can run at the same time.</p>
+        <div class="form-row">
+          <input id="agentName" placeholder="Name">
+          <input id="agentEmail" placeholder="Email" type="email">
+          <input id="agentPassword" placeholder="Password" type="password">
+          <select id="agentRole" title="Role"><option value="agent">Agent (works on cases)</option><option value="viewer">Viewer (read-only)</option><option value="insurer">Insurer (finished reports only)</option></select>
+        </div>
+        <button onclick="createAgent()">Add team member</button>
+        <div id="agentMsg" style="font-size:12.5px;margin-top:8px;"></div>
+      </div>
+      <div class="card">
+        <b>Team members</b>
+        <div id="agentList" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <div id="view-performance" class="view">
+      <div class="card">
+        <h2 style="margin-top:0;" id="perfTitle">Performance</h2>
+        <div id="perfSummary" class="grid-summary" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;"></div>
+      </div>
+      <div class="card">
+        <b>Cases created — last 7 days</b>
+        <div id="perfTrend" style="margin-top:10px;font-size:12px;"></div>
+      </div>
+      <div class="card" id="perfInsights" style="display:none;">
+        <b>AI call quality — last 30 days</b>
+        <div id="perfInsBody" style="margin-top:10px;font-size:12.5px;"></div>
+      </div>
+      <div class="card" id="perfAgentsCard" style="display:none;">
+        <b>By Agent</b>
+        <table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px;">
+          <tr style="text-align:left;color:#888;font-size:11px;text-transform:uppercase;"><th>Agent</th><th>Assigned</th><th>Completed</th><th>Avg. Resolution</th></tr>
+          <tbody id="perfAgentRows"></tbody>
+        </table>
+      </div>
+      <div class="card" id="perfActivityCard" style="display:none;">
+        <b>Recent Activity</b>
+        <div id="perfActivity" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const API = '';
+let currentCaseId = null;
+
+const token = localStorage.getItem('praman_token');
+const user = JSON.parse(localStorage.getItem('praman_user') || 'null');
+if (!token || !user) { location.href = '/login.html'; }
+if (user && user.role === 'insurer') location.replace('/insurer.html');
+if (user && user.role === 'viewer') document.head.insertAdjacentHTML('beforeend', '<style>#newCaseCard,#caseToolbar{display:none !important}</style>');
+
+function authHeaders(extra) { return Object.assign({ Authorization: 'Bearer ' + token }, extra || {}); }
+function logout() { localStorage.removeItem('praman_token'); localStorage.removeItem('praman_user'); location.href = '/login.html'; }
+
+let ntfItems = [];
+async function loadNtf() {
+  try {
+    const r = await fetch(API + '/api/notifications', { headers: authHeaders() });
+    if (!r.ok) return;
+    const j = await r.json();
+    ntfItems = j.items || [];
+    const b = document.getElementById('bellN');
+    b.style.display = j.unread ? '' : 'none'; b.textContent = j.unread > 99 ? '99+' : j.unread;
+    if (document.getElementById('bellBox').style.display !== 'none') drawBell();
+  } catch {}
+}
+function drawBell() {
+  const box = document.getElementById('bellBox');
+  box.innerHTML = ntfItems.length ? ntfItems.map(n => `<div onclick="ntfOpen('${escH(n.caseId || '')}')" style="padding:8px 10px;border-bottom:1px solid #2b3446;cursor:pointer;${n.unread ? 'font-weight:600;' : 'opacity:.7;'}">${escH(n.text)}<div style="font-size:10.5px;color:#9aa;font-weight:400;">${escH(new Date(n.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}</div></div>`).join('') : '<div style="padding:10px;color:#9aa;">No notifications yet.</div>';
+}
+async function toggleBell() {
+  const box = document.getElementById('bellBox');
+  if (box.style.display === 'none') {
+    drawBell(); box.style.display = '';
+    fetch(API + '/api/notifications/read', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: '{}' }).then(() => { document.getElementById('bellN').style.display = 'none'; });
+  } else box.style.display = 'none';
+}
+function ntfOpen(id) { if (id) { document.getElementById('bellBox').style.display = 'none'; openCase(id, true); } }
+setInterval(loadNtf, 30000);
+function showView(name){
+  document.getElementById('view-cases').classList.toggle('active', name === 'cases');
+  document.getElementById('view-team').classList.toggle('active', name === 'team');
+  document.getElementById('view-performance').classList.toggle('active', name === 'performance');
+  document.getElementById('navCases').classList.toggle('active', name === 'cases');
+  document.getElementById('navTeam').classList.toggle('active', name === 'team');
+  document.getElementById('navPerf').classList.toggle('active', name === 'performance');
+  if (name === 'team') loadAgents();
+  if (name === 'performance') loadPerformance();
+}
+
+function statCard(label, value){
+  return `<div class="cell"><div class="k">${label}</div><div class="v">${value}</div></div>`;
+}
+
+async function loadPerformance(){
+  const isAgent = user.role === 'agent';
+const isTeamUser = ['agent', 'viewer', 'insurer'].includes(user.role), isReadOnly = ['viewer', 'insurer'].includes(user.role);
+  document.getElementById('perfTitle').textContent = isAgent ? 'My Performance' : 'Company Performance';
+
+  if (isAgent) {
+    const res = await fetch(API + '/api/analytics/mine', { headers: authHeaders() });
+    const d = await res.json();
+    document.getElementById('perfSummary').innerHTML =
+      statCard('My Cases', d.cases.total) +
+      statCard('In Progress', d.cases.byStatus.in_progress || 0) +
+      statCard('Completed', d.cases.byStatus.completed || 0) +
+      statCard('Avg. Resolution', d.cases.avgResolutionHours ? d.cases.avgResolutionHours + ' hrs' : '—');
+    document.getElementById('perfTrend').innerHTML = trendBars(d.trend7Days);
+    document.getElementById('perfActivityCard').style.display = 'block';
+    document.getElementById('perfActivity').innerHTML = d.recentActivity.map(a =>
+      `<div class="custody-item">${new Date(a.timestamp).toLocaleString()} — ${escH(a.event)}</div>`).join('') || '<div style="opacity:.6;font-size:12px;">No activity yet.</div>';
+  } else {
+    const res = await fetch(API + '/api/analytics/company', { headers: authHeaders() });
+    const d = await res.json();
+    document.getElementById('perfSummary').innerHTML =
+      statCard('Total Cases', d.cases.total) +
+      statCard('Completed', d.cases.byStatus.completed || 0) +
+      statCard('Evidence Collected', d.evidenceCollected) +
+      statCard('Calls Made', d.callsCount) +
+      statCard('KYC Checks', d.kycChecksCount) +
+      statCard('Recordings Saved', d.recordingsCount) +
+      statCard('Agents', d.agentCount) +
+      statCard('Avg. Resolution', d.cases.avgResolutionHours ? d.cases.avgResolutionHours + ' hrs' : '—');
+    document.getElementById('perfTrend').innerHTML = trendBars(d.trend7Days);
+    loadInsights();
+    document.getElementById('perfAgentsCard').style.display = d.perAgent.length ? 'block' : 'none';
+    document.getElementById('perfAgentRows').innerHTML = d.perAgent.map(a => `
+      <tr><td>${escH(a.name)}</td><td>${a.assigned}</td><td>${a.completed}</td><td>${a.avgResolutionHours ? a.avgResolutionHours + ' hrs' : '—'}</td></tr>`).join('') ||
+      '<tr><td colspan="4" style="color:#999;">No agents yet.</td></tr>';
+  }
+}
+
+async function loadInsights(){
+  try {
+    const r = await fetch(API + '/api/analytics/insights?days=30', { headers: authHeaders() });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d.totals.aiCases) { document.getElementById('perfInsights').style.display = 'none'; return; }
+    const VL = { verified: 'Verified', partially_verified: 'Partially verified', found_discrepancy: 'Discrepancy found', unverified: 'Unverified', handoff: 'Handed over', unknown: 'Unknown' };
+    const pct = (v) => v == null ? '—' : v + '%';
+    document.getElementById('perfInsights').style.display = 'block';
+    document.getElementById('perfInsBody').innerHTML =
+      `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">` +
+      statCard('AI cases', d.totals.aiCases) + statCard('Finished', d.totals.completed + ' (' + pct(d.completionRate) + ')') +
+      statCard('Link sent, not started', d.totals.linkSentNotStarted) + statCard('Asked for a person', pct(d.handoffRate)) +
+      statCard('Median call length', d.medianCallMinutes == null ? '—' : d.medianCallMinutes + ' min') + statCard('Median wait for sign-off', d.medianReviewWaitHours == null ? '—' : d.medianReviewWaitHours + ' hrs') +
+      statCard('Waiting for review', d.totals.awaitingReview) + statCard('Verdict changed by reviewer', d.aiChangedByReviewer) + `</div>` +
+      (Object.keys(d.decisions).length ? `<div style="margin-top:10px;"><b>Final results</b><br>${Object.entries(d.decisions).map(([k, v]) => escH(VL[k] || k) + ': <b>' + v + '</b>').join(' · ')}</div>` : '') +
+      (d.topFlags.length ? `<div style="margin-top:10px;"><b>Most common flags</b>${d.topFlags.map(f => `<div>${escH(f.flag)} — <b>${f.count}</b></div>`).join('')}</div>` : '') +
+      (d.reviewers.length ? `<div style="margin-top:10px;"><b>Sign-offs by person</b><br>${d.reviewers.map(x => escH(x.name) + ': <b>' + x.count + '</b>').join(' · ')}</div>` : '');
+  } catch {}
+}
+
+function trendBars(trend){
+  const max = Math.max(1, ...trend.map(t => t.count));
+  return `<div style="display:flex;gap:8px;align-items:flex-end;height:80px;">` +
+    trend.map(t => `
+      <div style="flex:1;text-align:center;">
+        <div style="background:#c8781f;height:${Math.max(4, (t.count/max)*60)}px;border-radius:3px 3px 0 0;"></div>
+        <div style="font-size:9.5px;color:#888;margin-top:4px;">${t.date.slice(5)}</div>
+        <div style="font-size:10.5px;font-weight:600;">${t.count}</div>
+      </div>`).join('') + `</div>`;
+}
+
+async function loadAgents(){
+  const res = await fetch(API + '/api/auth/agents', { headers: authHeaders() });
+  if (!res.ok) { document.getElementById('agentList').textContent = 'Only the company admin account can manage agents.'; return; }
+  const agents = await res.json();
+  document.getElementById('agentList').innerHTML = agents.map(a => `
+    <div class="wa-row">
+      <span><b>${escH(a.name)}</b> — ${escH(a.email)} <span class="pill" style="background:#e8ecf7;color:#33407a;">${escH(a.role || 'agent')}</span></span>
+      <button class="danger" onclick="deleteAgent('${a.id}')">Remove</button>
+    </div>`).join('') || '<div style="opacity:.6;font-size:12px;">No agents added yet.</div>';
+}
+
+async function createAgent(){
+  const name = document.getElementById('agentName').value.trim();
+  const email = document.getElementById('agentEmail').value.trim();
+  const password = document.getElementById('agentPassword').value;
+  if(!name || !email || !password){ alert('Fill in all fields'); return; }
+  const res = await fetch(API + '/api/auth/agents', {
+    method:'POST', headers: authHeaders({'Content-Type':'application/json'}),
+    body: JSON.stringify({ name, email, password, role: document.getElementById('agentRole').value })
+  });
+  const data = await res.json();
+  if(data.error){ document.getElementById('agentMsg').textContent = data.error; return; }
+  document.getElementById('agentMsg').textContent = `"${name}" added as ${data.role} — share their email/password with them to log in.`;
+  document.getElementById('agentName').value = '';
+  document.getElementById('agentEmail').value = '';
+  document.getElementById('agentPassword').value = '';
+  loadAgents();
+}
+
+async function deleteAgent(id){
+  if(!confirm('Remove this agent? They will no longer be able to log in.')) return;
+  await fetch(API + '/api/auth/agents/' + id, { method:'DELETE', headers: authHeaders() });
+  loadAgents();
+}
+
+// ---------- Cases ----------
+let allCases = [];
+async function loadCases(){
+  try {
+    const res = await fetch(API + '/api/cases', { headers: authHeaders() });
+    if (res.status === 401) { logout(); return; }
+    const data = await res.json();
+    if (!res.ok || !Array.isArray(data)) throw new Error((data && data.error) || ('server error ' + res.status));
+    allCases = data.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    window._casesLoaded = true;
+  } catch (e) {
+    document.getElementById('caseList').innerHTML = `<div style="font-size:12px;color:#f0b3a8;">Could not load cases: ${escH(e.message)}<br><a href="#" style="color:#c8781f;" onclick="loadCases();return false;">Try again</a></div>`;
+    return;
+  }
+  renderCaseList();            // show the cases at once; deadlines and counts follow
+  await loadFlow();
+  renderCaseList();
+  loadUnassigned();
+}
+// ---------- deadlines, reminders, who handles what ----------
+let flow = {}, flowSummary = null, flowFilter = null, team = [];
+async function loadFlow(){
+  try {
+    const [rows, sum, tm] = await Promise.all([
+      fetch(API + '/api/workflow/cases', { headers: authHeaders() }).then(r => r.json()),
+      fetch(API + '/api/workflow/summary', { headers: authHeaders() }).then(r => r.json()),
+      team.length ? team : fetch(API + '/api/workflow/team', { headers: authHeaders() }).then(r => r.json())
+    ]);
+    flow = {}; (Array.isArray(rows) ? rows : []).forEach(r => flow[r.id] = r);
+    flowSummary = sum && !sum.error ? sum : null; team = Array.isArray(tm) ? tm : [];
+  } catch { flowSummary = null; }
+  renderStrip();
+}
+function renderStrip(){
+  const box = document.getElementById('flowStrip'), s = flowSummary;
+  if (!s || !s.open) { box.style.display = 'none'; return; }
+  const mineN = allCases.filter(c => c.status !== 'completed' && c.assignedAgentId === user.id).length;
+  const items = [['review', 'Awaiting review', s.review || 0, 'warn'], ['mine', 'My cases', mineN, ''], ['overdue', 'Overdue', s.overdue, 'bad'], ['soon', 'Due in 6 hours', s.dueSoon, 'warn'], ['waiting', 'Waiting for customer', s.waitingCustomer, ''], ['handoff', 'Asked for a person', s.handoff, 'warn'], ['unassigned', 'Not assigned', s.unassigned, '']];
+  box.className = 'flow'; box.style.display = 'flex';
+  box.innerHTML = `<button class="${flowFilter ? '' : 'on'}" onclick="setFlowFilter(null)"><b>${s.open}</b>Open cases</button>` +
+    items.map(([k, label, n, cls]) => `<button class="${cls} ${flowFilter === k ? 'on' : ''}" onclick="setFlowFilter('${k}')"><b>${n}</b>${label}</button>`).join('') +
+    `<button class="${flowFilter === 'completed' ? 'on' : ''}" onclick="setFlowFilter('completed')" title="Finished cases and their reports"><b style="color:#1f7a6c;">${allCases.filter(c => c.status === 'completed').length}</b>Completed / reports</button>` +
+    `<button class="on" style="background:#c8781f;color:#fff;" onclick="nextCase()" title="Opens the most urgent case that is waiting for you"><b>▶</b>Next case</button>`;
+}
+// The most urgent open case for this person: customers waiting for a person, then reviews, then late, then due soon.
+function nextCase(){
+  const rank = c => { const f = flow[c.id] || {};
+    return c.aiCall && c.aiCall.status === 'handoff' ? 0 : ['awaiting_review', 'awaiting_second_review'].includes(c.reviewState) ? 1 : f.time === 'overdue' ? 2 : f.time === 'due_soon' ? 3 : 4; };
+  const open = allCases.filter(c => c.status !== 'completed' && (!c.assignedAgentId || c.assignedAgentId === user.id));
+  open.sort((a, b) => rank(a) - rank(b) || String(a.createdAt).localeCompare(String(b.createdAt)));
+  if (!open.length) { alert('Nothing is waiting for you right now.'); return; }
+  openCase(open[0].id, true);
+}
+function setFlowFilter(k){ flowFilter = flowFilter === k ? null : k; renderStrip(); showCaseList(); }
+function flowMatch(c){
+  const f = flow[c.id] || {};
+  if (flowFilter === 'completed') return c.status === 'completed';
+  if (flowFilter === 'all') return true;
+  if (c.status === 'completed') return false;
+  return flowFilter === 'overdue' ? f.time === 'overdue' : flowFilter === 'soon' ? f.time === 'due_soon' :
+    flowFilter === 'waiting' ? (c.verificationMode === 'full_automation' && (!c.aiCall || ['not_started', 'in_progress'].includes(c.aiCall.status))) :
+    flowFilter === 'handoff' ? !!(c.aiCall && c.aiCall.status === 'handoff') : flowFilter === 'unassigned' ? !c.assignedAgentId :
+    flowFilter === 'review' ? ['awaiting_review', 'awaiting_second_review'].includes(c.reviewState) : flowFilter === 'mine' ? c.assignedAgentId === user.id : true;
+}
+function dueText(iso){ const d = new Date(iso), ms = d - Date.now(), h = Math.round(Math.abs(ms) / 3600e3); return (ms < 0 ? 'late by ' : 'due in ') + (h >= 48 ? Math.round(h / 24) + ' days' : h + ' h'); }
+function toLocalInput(iso){ const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
+
+function flowCard(c){
+  const f = flow[c.id]; if (!f) return '';
+  const done = c.status === 'completed';
+  const admin = !['agent', 'viewer', 'insurer'].includes(user.role);
+  const opts = ['<option value="">— nobody —</option>'].concat(team.map(t => `<option value="${escH(t.id)}" ${t.id === c.assignedAgentId ? 'selected' : ''}>${escH(t.name)}${t.role === 'admin' ? ' (admin)' : ''}</option>`)).join('');
+  const rem = c.verificationMode !== 'full_automation' ? 'Reminders are only sent for AI-call cases.' :
+    f.remindersStopped ? 'Automatic reminders are <b>stopped</b> for this case.' :
+    `Reminders sent: <b>${f.reminders}</b>${f.nextReminderAt && !done ? ` · next about ${escH(new Date(f.nextReminderAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }))}` : ''}${f.skipReason ? ` · <span style="color:#b23a2c;">${escH(f.skipReason)}</span>` : ''}`;
+  return `<div class="card">
+    <b>Deadline &amp; follow-up</b> ${done ? '' : `<span class="pill ${f.time === 'overdue' ? 'over' : f.time === 'due_soon' ? 'soon' : ''}">${escH(dueText(f.dueAt))}</span>`}
+    ${f.escalatedAt ? `<span class="pill over">escalated</span>` : ''}
+    ${c.reviewState === 'awaiting_review' ? `<span class="pill soon" title="The AI call is finished. Open the report and give the final verdict.">AI call done — awaiting your review</span>` : ''}
+    <div class="form-row" style="margin-top:8px;align-items:center;">
+      <label style="font-size:12px;">Handled by</label><select id="flowAssign" onchange="flowAssign('${c.id}', this.value)">${opts}</select>
+      <label style="font-size:12px;">Due</label><input id="flowDue" type="datetime-local" value="${escH(toLocalInput(f.dueAt))}" onchange="flowDue('${c.id}', this.value)" ${done ? 'disabled' : ''}>
+    </div>
+    <div class="hint">${rem}</div>
+    ${done ? '' : `<div class="form-row" style="margin-top:8px;">
+      ${c.verificationMode === 'full_automation' ? `<button class="secondary" onclick="flowRemind('${c.id}')">Send reminder now</button>
+      <button class="secondary" onclick="flowStop('${c.id}', ${!f.remindersStopped})">${f.remindersStopped ? 'Turn automatic reminders on' : 'Stop automatic reminders'}</button>` : ''}
+      ${admin ? `<button class="secondary" onclick="flowHold('${c.id}', ${!f.legalHold})" title="Files of this case are never deleted by the data retention policy">${f.legalHold ? '🔓 Remove legal hold' : '🔒 Legal hold'}</button>` : ''}
+    </div>`}
+    ${f.legalHold ? '<div class="hint">🔒 Legal hold: stored files are kept even after the retention period.</div>' : ''}
+  </div>`;
+}
+async function flowPost(path, body){
+  const r = await fetch(API + '/api/workflow' + path, { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(body || {}) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.error) { alert(d.error || 'Could not save.'); return false; }
+  return true;
+}
+async function flowAssign(id, to){ if (await flowPost(`/cases/${id}/assign`, { agentId: to || null })) { await loadCases(); openCase(id); } }
+async function flowDue(id, v){ if (v && await flowPost(`/cases/${id}/due`, { dueAt: new Date(v).toISOString() })) { await loadCases(); openCase(id); } }
+async function flowRemind(id){ if (confirm('Send the WhatsApp reminder with the call link to the customer now?') && await flowPost(`/cases/${id}/remind`, { to: sendToVal() })) { alert('Reminder sent.'); openCase(id); } }
+async function flowStop(id, stop){ if (await flowPost(`/cases/${id}/reminders`, { stop })) { await loadCases(); openCase(id); } }
+async function flowHold(id, on){ if (await flowPost(`/cases/${id}/legal-hold`, { on })) { await loadCases(); openCase(id); } }
+
+function renderCaseList(){
+  if (!window._foldDone && window._casesLoaded) { window._foldDone = true; if (!allCases.length) { const e = document.getElementById('newCaseCard'); if (e) e.classList.remove('fold-hide'); } }
+  const q = (document.getElementById('caseSearch').value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  // a follow-up filter (Overdue, Due soon…) looks across all services, like the numbers above it
+  const inWs = flowFilter ? allCases.filter(flowMatch) : (ws === 'all' ? allCases : allCases.filter(c => c.service === ws));
+  const list = (q ? inWs.filter(c => [c.caseRef, c.claimNo, c.policyNo, c.insuredName, c.whatsappNumber, c.vehicleNo].some(v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '').includes(q))) : inWs).filter(dateOk);
+  renderCaseTable(list);
+  document.getElementById('caseList').innerHTML = list.map(c => `
+    <div class="case-item" onclick="openCase('${c.id}', true)">
+      <span style="font-size:10.5px;color:#c8781f;font-weight:700;">${escH(c.caseRef || '')}</span><br>
+      <b>${escH(c.claimNo)}</b>${(ws === 'all' || flowFilter) && svcInfo(c.service) ? ` <span style="font-size:10.5px;opacity:.7;">${escH(svcInfo(c.service).icon + ' ' + svcInfo(c.service).short)}</span>` : ''}<br>${escH(c.insuredName || '—')}<br>
+      <span style="opacity:.6">${escH(caseStatus(c)[1])}</span>${(flow[c.id] && flow[c.id].time === 'overdue') ? '<span class="pill over">late</span>' : (flow[c.id] && flow[c.id].time === 'due_soon') ? '<span class="pill soon">due soon</span>' : ''}
+      ${c.assignedAgentName ? `<br><span style="color:#c8781f;font-size:11px;">👤 ${escH(c.assignedAgentName)}</span>` : ''}
+    </div>`).join('') || (() => {
+      const elsewhere = (!q && !flowFilter && ws !== 'all') ? allCases.length : 0;
+      if (elsewhere) return `<div style="opacity:.85;font-size:12px;">No cases in this service.<br><b>${elsewhere}</b> case${elsewhere > 1 ? 's are' : ' is'} in other services.<br><a href="#" style="color:#c8781f;" onclick="setWorkspace('all');return false;">Show all services</a></div>`;
+      return `<div style="opacity:.6;font-size:12px;">${q ? 'No matching case' : 'No cases yet'}</div>`;
+    })();
+}
+
+// ---------- case list in the main area: status chips, date / date range, search ----------
+let dRange = 'any', dFrom = '', dTo = '', dField = 'createdAt';
+try { const sv = JSON.parse(localStorage.getItem('praman_listf') || '{}'); dRange = sv.r || 'any'; dFrom = sv.f || ''; dTo = sv.t || ''; dField = sv.by || 'createdAt'; } catch {}
+function saveListPrefs(){ try { localStorage.setItem('praman_listf', JSON.stringify({ r: dRange, f: dFrom, t: dTo, by: dField })); } catch {} }
+function rangeBounds(){
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const day = 864e5, t = d0.getTime();
+  switch (dRange) {
+    case 'today': return [t, t + day];
+    case 'yesterday': return [t - day, t];
+    case '7d': return [t - 6 * day, t + day];
+    case '30d': return [t - 29 * day, t + day];
+    case 'month': { const a = new Date(d0); a.setDate(1); return [a.getTime(), t + day]; }
+    case 'lastmonth': { const b = new Date(d0); b.setDate(1); const a = new Date(b); a.setMonth(a.getMonth() - 1); return [a.getTime(), b.getTime()]; }
+    case 'custom': {
+      const a = dFrom ? new Date(dFrom + 'T00:00:00').getTime() : -Infinity;
+      const b = dTo ? new Date(dTo + 'T00:00:00').getTime() + day : Infinity;
+      return [a, b];
+    }
+    default: return null;
+  }
+}
+function dateOk(c){
+  const b = rangeBounds(); if (!b) return true;
+  const v = c[dField]; if (!v) return false;
+  const t = new Date(v).getTime();
+  return t >= b[0] && t < b[1];
+}
+function setRange(v){ dRange = v; saveListPrefs(); renderListBar(); renderCaseList(); }
+function setDates(){ dFrom = document.getElementById('ctFrom').value; dTo = document.getElementById('ctTo').value; dRange = 'custom'; saveListPrefs(); renderCaseList(); }
+function setDateField(v){ dField = v; saveListPrefs(); renderCaseList(); }
+function caseStatus(c){
+  const f = flow[c.id] || {};
+  if (c.status === 'completed') return ['done', 'Completed'];
+  if (['awaiting_review', 'awaiting_second_review'].includes(c.reviewState)) return ['rev', c.reviewState === 'awaiting_second_review' ? 'Second review' : 'Awaiting review'];
+  if (c.aiCall && c.aiCall.status === 'handoff') return ['late', 'Asked for a person'];
+  if (f.time === 'overdue') return ['late', 'Overdue'];
+  return ['open', c.aiCall && c.aiCall.status === 'in_progress' ? 'Call going on' : c.verificationMode === 'full_automation' && (!c.aiCall || c.aiCall.status === 'not_started') ? 'Waiting for customer' : 'Open'];
+}
+const AI_RESULT = { verified: ['✅', 'Verified'], partially_verified: ['🟡', 'Partly verified'], found_discrepancy: ['🔴', 'Discrepancy'] };
+const FILTER_NAMES = { null: 'Cases', review: 'Awaiting review', mine: 'My cases', overdue: 'Overdue', soon: 'Due in 6 hours', waiting: 'Waiting for customer', handoff: 'Asked for a person', unassigned: 'Not assigned', completed: 'Completed / reports', all: 'All cases' };
+let lastList = [], listShown = true, listLimit = 50;
+function renderListBar(){
+  const bar = document.getElementById('ctBar'); if (!bar) return;
+  const R = [['any', 'Any date'], ['today', 'Today'], ['yesterday', 'Yesterday'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['month', 'This month'], ['lastmonth', 'Last month'], ['custom', 'Choose dates…']];
+  bar.innerHTML = `
+    <select onchange="setRange(this.value)" title="Date">${R.map(([v, l]) => `<option value="${v}" ${dRange === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    ${dRange === 'custom' ? `<input type="date" id="ctFrom" value="${escH(dFrom)}" onchange="setDates()" title="From"><span style="font-size:12px;">to</span><input type="date" id="ctTo" value="${escH(dTo)}" onchange="setDates()" title="To">` : ''}
+    <select onchange="setDateField(this.value)" title="Which date"><option value="createdAt" ${dField === 'createdAt' ? 'selected' : ''}>by created date</option><option value="completedAt" ${dField === 'completedAt' ? 'selected' : ''}>by completed date</option></select>
+    <input type="search" id="ctSearch" placeholder="Search case no., policy no., name, mobile" value="${escH(document.getElementById('caseSearch').value)}" oninput="document.getElementById('caseSearch').value=this.value;renderCaseList()">`;
+}
+function renderCaseTable(list){
+  lastList = list;
+  const box = document.getElementById('caseTable'); if (!box) return;
+  if (!listShown) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  if (!document.getElementById('ctBar')) {
+    box.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <b id="ctTitle" style="font-size:15px;"></b>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="ct-chip ${flowFilter === 'all' ? 'on' : ''}" id="ctAll" onclick="setFlowFilter('all')">All cases</button><button class="ct-chip" onclick="downloadList()" title="Download this list as a CSV file (opens in Excel)">⬇ Download list</button></div></div>
+      <div class="ct-bar" id="ctBar"></div><div id="ctBody"></div></div>`;
+    renderListBar();
+  }
+  document.getElementById('ctAll').classList.toggle('on', flowFilter === 'all');
+  const svcName = ws !== 'all' && !flowFilter && svcInfo(ws) ? ' — ' + svcInfo(ws).short : '';
+  document.getElementById('ctTitle').textContent = (FILTER_NAMES[flowFilter] || 'Cases') + svcName + ` (${list.length})`;
+  const rows = list.slice(0, listLimit).map(c => {
+    const st = caseStatus(c), ai = c.aiCall && AI_RESULT[c.aiCall.decision], s = svcInfo(c.service);
+    const when = c[dField] || c.createdAt;
+    return `<tr onclick="openCase('${c.id}', true)">
+      <td><div class="ct-ref">${escH(c.caseRef || '')}</div><b>${escH(c.claimNo)}</b></td>
+      <td>${escH(c.insuredName || '—')}<div style="font-size:11px;color:#888;">${escH(c.whatsappNumber || '')}</div></td>
+      <td class="ct-hide-m">${s ? escH(s.icon + ' ' + s.short) : ''}</td>
+      <td><span class="st ${st[0]}">${escH(st[1])}</span>${ai ? `<div style="font-size:11px;margin-top:3px;">${ai[0]} ${ai[1]}</div>` : ''}</td>
+      <td class="ct-hide-m">${escH(c.assignedAgentName || '—')}</td>
+      <td style="white-space:nowrap;">${when ? escH(new Date(when).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })) : '—'}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('ctBody').innerHTML = list.length ? `<div style="overflow-x:auto;"><table class="ct-table"><thead><tr><th>Case</th><th>Customer</th><th class="ct-hide-m">Service</th><th>Status</th><th class="ct-hide-m">Handled by</th><th>${dField === 'completedAt' ? 'Completed' : 'Created'}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${list.length > listLimit ? `<div class="ct-more">Showing ${listLimit} of ${list.length}. <a href="#" onclick="listLimit+=100;renderCaseTable(lastList);return false;">Show more</a></div>` : ''}`
+    : `<div style="font-size:13px;color:#6b7280;padding:14px 0;">No case matches.${dRange !== 'any' ? ' <a href="#" onclick="setRange(\'any\');return false;">Show any date</a>' : ''}${flowFilter && flowFilter !== 'all' ? ' · <a href="#" onclick="setFlowFilter(\'all\');return false;">Show all cases</a>' : ''}</div>`;
+}
+function showCaseList(){
+  listShown = true; currentCaseId = null; listLimit = 50;
+  document.getElementById('caseDetail').innerHTML = '';
+  renderCaseList();
+  const el = document.getElementById('caseTable'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function downloadList(){
+  const head = ['Case no.', 'Claim / policy no.', 'Customer', 'Mobile', 'Service', 'Status', 'AI result', 'Handled by', 'Created', 'Completed'];
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const d = v => v ? new Date(v).toLocaleString('en-IN') : '';
+  const lines = [head.map(q).join(',')].concat(lastList.map(c => [c.caseRef, c.claimNo, c.insuredName, c.whatsappNumber, (svcInfo(c.service) || {}).label || c.service, caseStatus(c)[1], c.aiCall && AI_RESULT[c.aiCall.decision] ? AI_RESULT[c.aiCall.decision][1] : '', c.assignedAgentName, d(c.createdAt), d(c.completedAt)].map(q).join(',')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' }));
+  a.download = 'Praman_cases_' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+}
+
+// WhatsApp items from numbers with no case — kept, then attached to a case here.
+async function loadUnassigned(){
+  const box = document.getElementById('unassignedBox'); if (!box) return;
+  let items = [];
+  try { items = await (await fetch(API + '/api/cases/unassigned/items', { headers: authHeaders() })).json(); } catch {}
+  if (!Array.isArray(items) || !items.length) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  box.innerHTML = `<b>Unassigned WhatsApp items (${items.length})</b>
+    <div class="hint">These came from WhatsApp numbers that have no case. Nothing is lost — attach each one to the right case.</div>` +
+    items.map(e => `<div class="evidence-item"><b>${escH(e.title || e.type)}</b> from ${escH(e.senderName || '')} ${escH(e.sender || '')} — ${escH(new Date(e.receivedAt).toLocaleString('en-IN'))}
+      ${e.caption ? `<br>${escH(e.caption)}` : ''}${e.keyDetails ? `<br><i>${escH(e.keyDetails)}</i>` : ''}
+      ${e.fileUrl ? `<br><a href="${escH(e.fileUrl)}" target="_blank" rel="noopener">Open file</a>` : ''}
+      <br><span style="font-size:11px;color:#888;">ID: ${escH(e.id)}</span>
+      <br><button style="margin-top:6px;" onclick="assignItem('${e.id}')">Attach to case…</button></div>`).join('');
+}
+async function assignItem(evId){
+  const to = prompt('Attach to which case? Enter case no. (PRM26-…) or claim/policy no.');
+  if (!to) return;
+  const r = await fetch(API + `/api/cases/unassigned/${evId}/assign`, { method: 'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ to }) });
+  const d = await r.json();
+  alert(d.ok ? `Attached to case ${d.caseRef}.` : ('Not attached: ' + d.error));
+  loadUnassigned();
+}
+async function moveItem(caseId, evId){
+  const to = prompt('Move this item to which case? Enter case no. (PRM26-…) or claim/policy no.');
+  if (!to) return;
+  const reason = prompt('Reason (optional), e.g. customer has two claims') || '';
+  const r = await fetch(API + `/api/cases/${caseId}/evidence/${evId}/move`, { method: 'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ to, reason }) });
+  const d = await r.json();
+  alert(d.ok ? `Moved to case ${d.caseRef}.` : ('Not moved: ' + d.error));
+  openCase(caseId);
+}
+
+async function bulkUpload(){
+  const fileInput = document.getElementById('bulkFile');
+  const templateName = document.getElementById('bulkTemplateName').value.trim();
+  if(!fileInput.files.length){ alert('Choose a file first'); return; }
+  const formData = new FormData();
+  formData.append('file', fileInput.files[0]);
+  formData.append('templateName', templateName);
+  formData.append('verificationMode', document.getElementById('bulkMode').value);
+  formData.append('policyType', document.getElementById('bulkPolicyType').value);
+  if (ws !== 'all') formData.append('service', ws);
+
+  document.getElementById('bulkResults').textContent = 'Uploading and processing…';
+  const res = await fetch(API + '/api/cases/bulk-upload', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token }, // no Content-Type — browser sets multipart boundary
+    body: formData
+  });
+  const data = await res.json();
+  if(data.error){ document.getElementById('bulkResults').textContent = data.error; return; }
+
+  document.getElementById('bulkResults').innerHTML = `
+    <div style="font-size:13px;margin-bottom:8px;"><b>${data.created}</b> cases created, <b>${data.skipped}</b> rows skipped.</div>
+    ${data.results.map(r => `
+      <div class="evidence-item">
+        ${r.status === 'created'
+          ? `✅ ${escH(r.caseRef || '')} · ${escH(r.row.claimNo || r.row.ClaimNo || '')} — WhatsApp: ${escH(r.whatsapp)}`
+          : `⚠️ Skipped: ${escH(r.reason)} — ${escH(JSON.stringify(r.row))}`}
+      </div>`).join('')}
+  `;
+  loadCases();
+}
+
+async function createCase(){
+  const claimNo = document.getElementById('claimNo').value.trim();
+  const insuredName = document.getElementById('insuredName').value.trim();
+  const whatsappNumber = document.getElementById('whatsappNumber').value.trim();
+  const service = ws === 'all' ? document.getElementById('serviceSelect').value : ws;
+  const svc = myServices.find(x => x.key === service);
+  if (!svc) { alert('Choose a service.'); return; }
+  const policyValue = document.getElementById('policyValue').value.trim();
+  const verificationMode = document.getElementById('modeSelect').value;
+  const vehicleNo = svc.caseType === 'claim_investigation' ? document.getElementById('vehicleNo').value.trim() : '';
+  const district = svc.caseType === 'claim_investigation' ? document.getElementById('district').value.trim() : '';
+  if(!claimNo || !whatsappNumber){ alert(`${svc.numberLabel} and WhatsApp number are required`); return; }
+  const res = await fetch(API + '/api/cases', {
+    method:'POST', headers: authHeaders({'Content-Type':'application/json'}),
+    body: JSON.stringify({ claimNo, insuredName, whatsappNumber, altNumber: (document.getElementById('altNumber')||{}).value || '', service, policyValue, verificationMode, vehicleNo, district })
+  });
+  const c = await res.json();
+  if (!res.ok) {
+    if (c.caseId && confirm((c.error || 'Could not create the case.') + '\n\nOpen the existing case?')) openCase(c.caseId);
+    else if (!c.caseId) alert(c.error || 'Could not create the case.');
+    return;
+  }
+  ['claimNo','insuredName','whatsappNumber','altNumber','policyValue','vehicleNo','district'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  await loadCases();
+  openCase(c.id, true);
+}
+
+const PIVC_STEPS = [
+  { key: 'identity', label: 'Identity (Name, DOB, Address match)' },
+  { key: 'healthDisclosure', label: 'Health / Medical Disclosure' },
+  { key: 'incomeOccupation', label: 'Income / Occupation' },
+  { key: 'nominee', label: 'Nominee Details' },
+  { key: 'policyDetails', label: 'Policy Details Explained (premium, term, benefits)' }
+];
+const PIVC_RESULTS = [
+  ['verified', 'Verified'],
+  ['unverified', 'Unverified'],
+  ['partially_verified', 'Partially Verified'],
+  ['pending_verification', 'Pending Verification'],
+  ['found_discrepancy', 'Found Discrepancy']
+];
+
+
+const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+function ckBtn(c, x){
+  if (c.status === 'completed' && c.reviewState === 'reviewed') return '';
+  if (x.byHuman) return ` <button class="secondary" style="padding:2px 7px;font-size:10.5px;" onclick="ckUndo('${c.id}','${escH(x.id)}')">Undo</button>`;
+  if (x.status === 'not_done' || x.status === 'partial') return ` <button class="link" style="padding:2px 7px;font-size:10.5px;" onclick="ckDone('${c.id}','${escH(x.id)}')" title="You asked or checked this yourself, for example on a live call">I did this myself</button>`;
+  return '';
+}
+async function ckDone(id, item){
+  const note = prompt('What did you ask or check, and what was the answer? (this is saved in the report with your name)');
+  if (note === null) return;
+  const r = await fetch(API + `/api/cases/${id}/checklist/${encodeURIComponent(item)}`, { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ note }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { alert(d.error || 'Could not save'); return; }
+  openCase(id);
+}
+async function ckUndo(id, item){
+  if (!confirm('Set this item back to what the AI recorded?')) return;
+  await fetch(API + `/api/cases/${id}/checklist/${encodeURIComponent(item)}`, { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ undo: true }) });
+  openCase(id);
+}
+// Top of the case: how far the AI has got through this case's checklist, and what needs a person.
+function aiStrip(c){
+  const items = c.aiChecklist || [];
+  if (!items.length) return '';
+  const n = k => items.filter(x => x.status === k).length;
+  const done = n('done'), part = n('partial'), bad = n('not_done'), rest = items.length - done - part - bad;
+  const w = v => (v / items.length * 100).toFixed(1) + '%';
+  const attention = items.filter(x => x.status === 'partial' || x.status === 'not_done');
+  const a = c.aiCall || {};
+  const finished = ['completed', 'handoff'].includes(a.status);
+  const waiting = c.reviewState === 'awaiting_review';
+  const msg = a.status === 'handoff' ? '🙋 The customer asked for a person — please call them.'
+    : waiting ? '📝 The AI call is finished. Please open the report, check the points below, and give your final verdict.'
+    : finished ? '' : a.status === 'in_progress' ? 'The call is going on now. Ticks appear as the customer answers.' : 'The customer has not started the call yet.';
+  return `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><b>Verification progress</b>
+      <span style="font-size:12.5px;"><b style="color:#1f7a6c;">${done}</b> of ${items.length} done${part ? ` · <b style="color:#8a5416;">${part}</b> need a look` : ''}${bad ? ` · <b style="color:#b23a2c;">${bad}</b> not done` : ''}${rest ? ` · ${rest} not reached` : ''}</span></div>
+    <div role="img" aria-label="${done} of ${items.length} checklist items done" style="display:flex;height:9px;border-radius:5px;overflow:hidden;background:#e6e8ef;margin:8px 0;">
+      <span style="width:${w(done)};background:#1f7a6c;"></span><span style="width:${w(part)};background:#d9a441;"></span><span style="width:${w(bad)};background:#c44a3b;"></span></div>
+    ${msg ? `<div style="font-size:12.5px;margin-bottom:6px;">${msg}</div>` : ''}
+    ${(a.liveCallReasons || []).length ? `<div style="font-size:12.5px;margin-bottom:6px;color:#8a2a1f;">🎥 <b>A live call is recommended:</b> ${a.liveCallReasons.map(escH).join('; ')}. <button class="link" style="padding:3px 8px;font-size:11.5px;" onclick="window.open('/live.html?case=${encodeURIComponent(c.id)}','_blank')">Start live video call</button></div>` : ''}
+    ${attention.length ? `<div style="font-size:12px;font-weight:700;margin-top:4px;">Needs your attention (${attention.length})</div>
+      ${attention.slice(0, 6).map(x => `<div style="font-size:12px;margin:3px 0;">${x.status === 'not_done' ? '❌' : '🟡'} ${escH(x.label)}${x.detail ? ` <span style="color:#666;">— ${escH(x.detail)}</span>` : ''}${ckBtn(c, x)}</div>`).join('')}
+      ${attention.length > 6 ? `<div style="font-size:11.5px;color:#666;">…and ${attention.length - 6} more. The full checklist is in the AI call card below.</div>` : ''}` : (finished ? '<div style="font-size:12.5px;color:#1f7a6c;">✅ Everything on the checklist is done.</div>' : '')}
+    ${finished ? `<div style="margin-top:10px;"><button onclick="window.open('/ai-report.html?case=${encodeURIComponent(c.id)}','_blank')">Open AI verification report</button></div>` : ''}
+  </div>`;
+}
+function aiCard(c){
+  const a = c.aiCall || {};
+  const stateLabel = { not_started: 'Link sent — customer has not joined yet', in_progress: 'Call in progress or paused (customer can rejoin)', completed: 'Call completed', handoff: '🙋 Customer asked to talk to a person — please do an executive call' }[a.status || 'not_started'];
+  const shotOrder = ['liveness_selfie', 'liveness_blink', 'body_standing', 'body_sitting'];
+  const shotName = { liveness_selfie: 'Face photo', liveness_blink: 'Eye blink', body_standing: 'Full body — standing', body_sitting: 'Full body — sitting' };
+  const photos = (c.evidence || []).filter(e => e.source === 'ai_call' && shotOrder.includes(e.type))
+    .sort((x, y) => shotOrder.indexOf(x.type) - shotOrder.indexOf(y.type) || new Date(x.receivedAt) - new Date(y.receivedAt));
+  const mapLink = l => l && l.latitude != null ? `<a href="https://www.google.com/maps?q=${Number(l.latitude)},${Number(l.longitude)}" target="_blank" rel="noopener">${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</a>` : 'no location';
+  const photoGrid = photos.length ? `<div style="margin-top:12px;font-size:12.5px;"><b>Photos taken by AI (${photos.length})</b></div><div class="ai-photos">${photos.map(e => `
+      <figure>${e.fileUrl ? `<a href="${escH(e.fileUrl)}" target="_blank" rel="noopener"><img src="${escH(e.fileUrl)}" alt="${escH(shotName[e.type])}" loading="lazy"></a>` : ''}
+        <figcaption><b>${escH(shotName[e.type])}</b>${escH(new Date(e.receivedAt).toLocaleString('en-IN'))}<br>${mapLink(e.location)}</figcaption>
+      </figure>`).join('')}</div>` : '';
+  const locs = (a.locations || []).map(l => `<div class="evidence-item" style="font-size:11.5px;">📍 ${escH(l.what)} — ${mapLink(l)}${l.accuracy ? ' (±' + Number(l.accuracy) + 'm)' : ''} · ${escH(new Date(l.at).toLocaleString('en-IN'))}</div>`).join('');
+  const decision = { verified: ['✅ AI result: Verified', '#1f7a6c'], partially_verified: ['🟡 AI result: Partially verified', '#8a5416'], found_discrepancy: ['🔴 AI result: Discrepancy found', '#b23a2c'] }[a.decision];
+  const icon = r => ({ match:'✅', pass:'✅', partial:'🟡', mismatch:'❌', fail:'❌', unknown:'➖', skipped:'⏭️' }[r] || '➖');
+  const cls = r => ['match','pass'].includes(r) ? 'result-pass' : ['mismatch','fail'].includes(r) ? 'result-bad' : 'result-mid';
+  const checks = (a.checks || []).map(k => `<div class="evidence-item" style="font-size:12px;">${icon(k.result)} <b>${escH(k.label)}</b> — <span class="${cls(k.result)}">${escH(k.result)}</span>${k.detail ? ' · ' + escH(k.detail) : ''}</div>`).join('');
+  const answers = (a.answers || []).map(x => `<div class="evidence-item" style="font-size:12px;"><b>${escH(x.question)}</b><br>${escH(x.english || x.original || '(no answer)')}${x.concern ? `<div style="color:#b23a2c;">⚠️ ${escH(x.concern)}</div>` : ''}</div>`).join('');
+  const docs = a.docs || {};
+  const CK = { done: ['✅', 'Done', '#1f7a6c'], partial: ['🟡', 'Needs a look', '#8a5416'], not_done: ['❌', 'Not done', '#b23a2c'], in_progress: ['⏳', 'On it now', '#22307A'], pending: ['◻️', 'Not reached', '#8a90a8'] };
+  const ckItems = c.aiChecklist || [];
+  const ckN = k => ckItems.filter(x => x.status === k).length;
+  let ckGroup = '';
+  const checklistHtml = ckItems.length ? `
+      <div style="margin-top:12px;font-size:12.5px;"><b>Checklist for this ${c.caseType === 'policy_verification' ? 'verification' : 'investigation'}</b> — marked by the AI as the call goes on:
+        <span style="color:#1f7a6c;">${ckN('done')} of ${ckItems.length} done</span>${ckN('partial') ? ` · <span style="color:#8a5416;">${ckN('partial')} need a look</span>` : ''}${ckN('not_done') ? ` · <span style="color:#b23a2c;">${ckN('not_done')} not done</span>` : ''}${ckItems.length - ckN('done') - ckN('partial') - ckN('not_done') ? ` · ${ckItems.length - ckN('done') - ckN('partial') - ckN('not_done')} not reached yet` : ''}</div>
+      <div style="margin-top:6px;">${ckItems.map(x => { const m = CK[x.status] || CK.pending; const head = x.group !== ckGroup ? `<div style="font-size:11.5px;font-weight:700;color:#22307A;margin:8px 0 2px;">${escH(x.group)}</div>` : ''; ckGroup = x.group;
+        return head + `<div class="evidence-item" style="font-size:12px;display:flex;gap:8px;align-items:flex-start;"><span title="${m[1]}">${m[0]}</span><span style="flex:1;">${escH(x.label)}${x.mandatory ? ' <span style="font-size:10px;color:#b23a2c;font-weight:700;">REQUIRED</span>' : ''}${x.detail ? `<div style="color:#666;">${escH(x.detail)}</div>` : ''}${ckBtn(c, x) ? `<div>${ckBtn(c, x)}</div>` : ''}</span><span style="color:${m[2]};white-space:nowrap;font-weight:600;">${x.byHuman ? 'Done by you' : m[1]}</span></div>`; }).join('')}</div>` : '';
+  return `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><b>🤖 Full-automation AI call</b>${['completed','handoff'].includes(a.status) && !(c.aiChecklist || []).length ? `<button onclick="window.open('/ai-report.html?case=${encodeURIComponent(c.id)}','_blank')">Open AI verification report</button>` : ''}</div>
+      <div style="font-size:12px;color:#666;margin-top:4px;">${escH(stateLabel)}${a.startedAt ? ' · started ' + new Date(a.startedAt).toLocaleString() : ''}${a.completedAt ? ' · finished ' + new Date(a.completedAt).toLocaleString() : ''}</div>
+      ${decision ? `<div style="margin-top:8px;font-weight:700;color:${decision[1]};">${decision[0]}</div>` : ''}
+      ${checklistHtml}
+      ${a.summary ? `<p style="font-size:12.5px;line-height:1.55;">${escH(a.summary)}</p>` : ''}
+      ${(c.verificationFlags || []).length ? '' : flagBox(a.flags, 'ai')}
+      ${docs.aadhaar && (docs.aadhaar.name || docs.aadhaar.masked) ? `<div class="evidence-item" style="font-size:12px;"><b>Aadhaar (read by AI)</b><br>Name: ${escH(docs.aadhaar.name || '—')} · DOB: ${escH(docs.aadhaar.dob || '—')} · Gender: ${escH(docs.aadhaar.gender || '—')} · Number: ${escH(docs.aadhaar.masked || '—')}<br>Address: ${escH(docs.aadhaar.address || '—')}</div>` : ''}
+      ${docs.pan && (docs.pan.name || docs.pan.masked) ? `<div class="evidence-item" style="font-size:12px;"><b>PAN (read by AI)</b><br>Name: ${escH(docs.pan.name || '—')} · DOB: ${escH(docs.pan.dob || '—')} · Number: ${escH(docs.pan.masked || '—')}</div>` : ''}
+      ${photoGrid}
+      ${checks ? `<div style="margin-top:10px;font-size:12.5px;"><b>Automatic matching</b></div>${checks}` : ''}
+      ${locs ? `<details style="margin-top:10px;"><summary style="font-size:12.5px;cursor:pointer;"><b>Location trail (${(a.locations||[]).length})</b></summary>${locs}</details>` : ''}
+      ${answers ? `<details style="margin-top:10px;"><summary style="font-size:12.5px;cursor:pointer;"><b>Questions and answers (${(a.answers||[]).length})</b></summary>${answers}</details>` : ''}
+      <div class="hint" style="margin-top:8px;">Full Aadhaar/PAN numbers are never stored — only the last 4 digits. The call recording appears in the evidence list below.</div>
+    </div>`;
+}
+
+function pivcCard(c){
+  const checklist = c.pivcChecklist || {};
+  const rows = PIVC_STEPS.map(step => {
+    const item = checklist[step.key] || { status: 'pending', notes: '' };
+    return `
+      <div class="evidence-item">
+        <b>${step.label}</b>
+        <div class="form-row" style="margin-top:6px;">
+          <select id="pivc_${step.key}_status">
+            <option value="pending" ${item.status==='pending'?'selected':''}>Pending</option>
+            <option value="confirmed" ${item.status==='confirmed'?'selected':''}>Confirmed</option>
+            <option value="discrepancy" ${item.status==='discrepancy'?'selected':''}>Discrepancy</option>
+          </select>
+          <input id="pivc_${step.key}_notes" placeholder="Notes" value="${(item.notes||'').replace(/"/g,'&quot;')}">
+        </div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="card">
+      <b>Policy Issuance Verification Checklist</b>
+      ${rows}
+      <div class="form-row" style="margin-top:10px;">
+        <select id="pivcResultSelect">
+          ${PIVC_RESULTS.map(([v,l]) => `<option value="${v}" ${c.pivcResult===v?'selected':''}>${l}</option>`).join('')}
+        </select>
+        <button onclick="savePivc('${c.id}')">Save checklist</button>
+      </div>
+    </div>`;
+}
+
+async function savePivc(caseId){
+  const pivcChecklist = {};
+  PIVC_STEPS.forEach(step => {
+    pivcChecklist[step.key] = {
+      status: document.getElementById(`pivc_${step.key}_status`).value,
+      notes: document.getElementById(`pivc_${step.key}_notes`).value
+    };
+  });
+  const pivcResult = document.getElementById('pivcResultSelect').value;
+  const res = await fetch(API + '/api/cases/' + caseId, {
+    method: 'PATCH', headers: authHeaders({'Content-Type':'application/json'}),
+    body: JSON.stringify({ pivcChecklist, pivcResult })
+  });
+  if (res.ok) { alert('Checklist saved.'); loadCases(); } else alert('Failed to save.');
+}
+
+function toggleCard(id){
+  const el = document.getElementById(id); if (!el) return;
+  const other = document.getElementById(id === 'newCaseCard' ? 'bulkCard' : 'newCaseCard');
+  if (other) other.classList.add('fold-hide');
+  el.classList.toggle('fold-hide');
+  if (!el.classList.contains('fold-hide')) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// ---------- case screen helpers: tidy red flags, readable evidence, foldable sections ----------
+const FLAG_TOPICS = [
+  t => /aadhaar/i.test(t) && /not (been )?(received|sent)/i.test(t) && 'aadhaar',
+  t => /\bpan\b/i.test(t) && /not (been )?(received|sent)/i.test(t) && 'pan',
+  t => /guarantee|cash ?back|cash payment|assured return/i.test(t) && 'promise',
+  t => /AI (answer check )?could not (check|run)|service busy/i.test(t) && 'aibusy'
+];
+function tidyFlags(list){
+  const seen = new Set(), out = [];
+  for (const f of list || []) {
+    const t = String(f || '').trim();
+    if (!t || /\b(us|american)\b.*\bcurrenc|\bdollars?\b/i.test(t)) continue;
+    const k = FLAG_TOPICS.map(fn => fn(t)).find(Boolean) || t.toLowerCase();
+    if (!seen.has(k)) { seen.add(k); out.push(t); }
+  }
+  return out;
+}
+function flagBox(list, id){
+  const f = tidyFlags(list); if (!f.length) return '';
+  const top = f.slice(0, 4), more = f.slice(4);
+  return `<div style="margin-top:8px;background:#fdf3f1;border:1px solid #f3d4ce;border-radius:8px;padding:8px 10px;">
+    <b style="font-size:12px;color:#8a2a1f;">⚠️ Red flags (${f.length})</b>
+    <ul class="flag-list">${top.map(x => `<li>${escH(x)}</li>`).join('')}</ul>
+    ${more.length ? `<ul class="flag-list" id="fm_${id}" style="display:none;">${more.map(x => `<li>${escH(x)}</li>`).join('')}</ul>
+      <a href="#" style="font-size:12px;" onclick="const m=document.getElementById('fm_${id}');const o=m.style.display==='none';m.style.display=o?'':'none';this.textContent=o?'Show less':'Show ${more.length} more';return false;">Show ${more.length} more</a>` : ''}
+  </div>`;
+}
+const LANG_CODES = { en: 'English', hi: 'Hindi', bn: 'Bengali', mr: 'Marathi', te: 'Telugu', ta: 'Tamil', gu: 'Gujarati', ur: 'Urdu', kn: 'Kannada', or: 'Odia', ml: 'Malayalam', pa: 'Punjabi' };
+function langLabel(l, fallback){
+  const s = String(l || '').trim(); if (!s) return fallback;
+  if (s.length <= 5 && LANG_CODES[s.toLowerCase().split(/[-_]/)[0]]) return LANG_CODES[s.toLowerCase().split(/[-_]/)[0]];
+  return /^(english|hindi|hinglish|bengali|marathi|telugu|tamil|gujarati|urdu|kannada|odia|malayalam|punjabi|assamese|bhojpuri|nepali)$/i.test(s) ? s : fallback;
+}
+const EV_SOURCE = { ai_call: 'AI call', live_call: 'Live video call', kyc_check: 'ID check', whatsapp: 'WhatsApp', whatsapp_voice_note: 'WhatsApp voice note', self_service_upload: 'Customer upload', external_call: 'Uploaded call recording', record: 'Case record' };
+const EV_NAMES = { liveness_selfie: 'Face photo', liveness_blink: 'Eye-blink photo', body_standing: 'Full body photo — standing', body_sitting: 'Full body photo — sitting', call_recording: 'Call recording', live_photo: 'Photo from live call', dl_verification: 'Driving licence check', pan_verification: 'PAN check', aadhaar_verification: 'Aadhaar check' };
+const evName = e => EV_NAMES[e.type] || (/_lookup$/.test(e.type) ? (e.caption || 'ID check result') : String(e.type || 'File').replace(/_/g, ' ').replace(/^./, x => x.toUpperCase()));
+const KV_NAMES = { faceVisible: 'Face visible', singleFace: 'One face only', eyesOpenFacingCamera: 'Looking at camera', possibleSpoof: 'Possible fake', samePersonOpinion: 'Same person as face photo', sameFaceAllFrames: 'Same face in all frames', eyesClosedInSomeFrame: 'Eyes closed seen', eyesOpenInSomeFrame: 'Eyes open seen', personVisible: 'Person visible', singlePerson: 'One person only', fullBodyVisible: 'Full body visible', pose: 'Pose', apparentAgeRange: 'Looks aged', visibleHealthIndicators: 'Visible health signs', guidance: 'AI note' };
+const KV_VAL = v => v === true ? 'yes' : v === false ? 'no' : ({ likely_same: 'likely same', likely_different: 'likely different', not_compared: 'not compared', uncertain: 'not sure' }[v] || String(v));
+function evAnalysis(e){
+  const a = e.analysis; if (!a) return '';
+  const txt = String(a.visibleText || '').trim();
+  let obj = null; if (/^\{[\s\S]*\}$/.test(txt)) { try { obj = JSON.parse(txt); } catch {} }
+  if (obj && typeof obj === 'object') {
+    const bad = v => v === false || v === 'likely_different' || (typeof v === 'string' && v && /spoof|fake/i.test(v));
+    const parts = Object.entries(obj).filter(([k, v]) => KV_NAMES[k] && v !== '' && v != null && k !== 'closedFrameIndex' && k !== 'openFrameIndex')
+      .map(([k, v]) => `<span class="kv" ${bad(v) && k !== 'possibleSpoof' ? 'style="background:#fbefd6;color:#8a5416;"' : ''}>${escH(KV_NAMES[k])}: <b>${escH(KV_VAL(v))}</b></span>`).join('');
+    return parts ? `<div style="margin-top:4px;">${parts}</div>` : '';
+  }
+  if (!txt && !a.notableDetails) return '';
+  return `<div style="margin-top:4px;color:#444;"><i>AI read: ${escH(txt.slice(0, 400))}${txt.length > 400 ? '…' : ''} ${escH(a.notableDetails || '')}</i></div>`;
+}
+
+// Each card of the case gets a + / − button; what you close stays closed next time (per section name).
+const FOLD_DEFAULT_CLOSED = /^(chain of custody|call transcript|phone verification|kyc verification|id, vehicle|written report)/i;
+function foldState(){ try { return JSON.parse(localStorage.getItem('praman_fold') || '{}'); } catch { return {}; } }
+function foldSave(st){ try { localStorage.setItem('praman_fold', JSON.stringify(st)); } catch {} }
+function sectionName(card){
+  const h = card.querySelector('b, h2, h3'); if (!h) return '';
+  return h.textContent.replace(/\(.*?\)/g, '').replace(/[^\p{L}\p{N} ,&\/-]/gu, '').replace(/\s+/g, ' ').trim();
+}
+function makeFoldable(c){
+  const box = document.getElementById('caseDetail'), st = foldState(), nav = [];
+  box.querySelectorAll(':scope > .card').forEach((card, i) => {
+    if (card.dataset.nofold) return;
+    const head = card.firstElementChild; if (!head) return;
+    const name = sectionName(card); if (!name) return;
+    const key = name.toLowerCase().slice(0, 40);
+    const body = document.createElement('div'); body.className = 'fold-body';
+    while (head.nextSibling) body.appendChild(head.nextSibling);
+    card.appendChild(body);
+    const btn = document.createElement('button'); btn.className = 'fold-btn'; btn.type = 'button';
+    head.classList.add('fold-head');
+    const tb = head.tagName === 'DIV' ? head.querySelector(':scope > b') : null;
+    if (tb) { const w = document.createElement('span'); w.style.cssText = 'display:inline-flex;align-items:center;'; head.insertBefore(w, tb); w.append(btn, tb); }
+    else head.insertBefore(btn, head.firstChild);
+    if (getComputedStyle(head).display === 'block' && head.tagName !== 'DIV') head.style.display = 'inline';
+    const closed = key in st ? st[key] : FOLD_DEFAULT_CLOSED.test(name);
+    const set = (cl, save) => { card.classList.toggle('folded', cl); btn.textContent = cl ? '+' : '−'; btn.title = cl ? 'Show this section' : 'Hide this section'; btn.setAttribute('aria-expanded', String(!cl)); if (save) { const s2 = foldState(); s2[key] = cl; foldSave(s2); } };
+    set(closed, false);
+    head.addEventListener('click', ev => { if (ev.target.closest('button:not(.fold-btn), a, input, select, textarea')) return; set(!card.classList.contains('folded'), true); });
+    card.id = card.id || 'sec_' + i;
+    card._fold = set;
+    nav.push([card.id, name.replace(/^(🤖|📹)\s*/, '').slice(0, 28)]);
+  });
+  const n = document.getElementById('caseNav');
+  if (n) n.innerHTML = `<button class="act" onclick="showCaseList()">← All cases</button>` +
+    nav.map(([id, nm]) => `<button onclick="jumpTo('${id}')">${escH(nm)}</button>`).join('') +
+    `<button onclick="foldAll(false)" title="Open every section">⊕ Open all</button><button onclick="foldAll(true)" title="Close every section">⊖ Close all</button>`;
+}
+function jumpTo(id){ const el = document.getElementById(id); if (!el) return; if (el._fold && el.classList.contains('folded')) el._fold(false, true); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function foldAll(cl){ document.querySelectorAll('#caseDetail > .card').forEach(card => card._fold && card._fold(cl, true)); }
+
+async function openCase(id, scroll){
+  if (id !== currentCaseId || scroll) ['newCaseCard', 'bulkCard'].forEach(i => { const e = document.getElementById(i); if (e) e.classList.add('fold-hide'); });
+  currentCaseId = id;
+  const res = await fetch(API + '/api/cases/' + id, { headers: authHeaders() });
+  const c = await res.json();
+  if (!res.ok) { alert(c.error || 'Could not open the case.'); return; }
+  listShown = false; const tb = document.getElementById('caseTable'); if (tb) tb.style.display = 'none';
+  const roomId = 'room_' + c.id;
+  const joinUrl = c.customerLink || `${location.origin}/verify.html?room=${roomId}&case=${c.id}&name=Insured`;
+  const isAi = c.verificationMode === 'full_automation';
+  const callUrl = `${location.origin}/call.html?room=${roomId}&case=${c.id}`;
+  const isPivc = c.caseType === 'policy_verification';
+
+  if (scroll) setTimeout(() => { const el = document.getElementById('caseDetail'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+  document.getElementById('caseDetail').innerHTML = `
+    <div class="case-nav" id="caseNav"></div>
+    <div class="card" data-nofold="1">
+      <div style="font-size:12px;color:#c8781f;font-weight:700;">Case no. ${escH(c.caseRef || '')} </div>
+      <h2>${escH(c.claimNo)} <span class="tag">${escH(({ in_progress: 'In progress', completed: 'Completed', open: 'Open' }[c.status]) || String(c.status || '').replace(/_/g, ' '))}</span> ${isPivc ? `<span class="tag" style="background:#f4e3cc;color:#8a5416;">PIVC · ${c.policyType === 'term' ? 'Term' : 'Life'}</span>` : ''} ${isAi ? '<span class="tag" style="background:#e2e8fb;color:#2b3a8c;">🤖 AI call</span>' : ''}</h2>
+      <div style="font-size:12.5px;color:#555;">${escH(c.insuredName || '')} · WhatsApp: ${escH(c.whatsappNumber)}${c.altNumber ? ' · Alt: ' + escH(c.altNumber) : ''} <a href="#" onclick="editNumbers('${c.id}');return false;" title="Change the number or add an alternate number">✏ Edit numbers</a></div>
+      ${caseDetailsHtml(c)}
+      ${c.lastKnownLocation ? `<div style="font-size:11.5px;color:#888;margin-top:2px;">📍 Last captured location: ${c.lastKnownLocation.latitude.toFixed(5)}, ${c.lastKnownLocation.longitude.toFixed(5)} (±${Math.round(c.lastKnownLocation.accuracy||0)}m) — ${new Date(c.lastKnownLocation.capturedAt).toLocaleString()} <a href="https://maps.google.com/?q=${c.lastKnownLocation.latitude},${c.lastKnownLocation.longitude}" target="_blank">View on map</a></div>` : ''}
+      ${c.spotCheckRequired ? `<div style="font-size:11.5px;margin-top:4px;"><span class="tag" style="background:#f4e3cc;color:#8a5416;">🎯 Selected for spot-check review</span></div>` : ''}
+      ${flagBox(c.verificationFlags, 'hdr')}
+      ${c.requiresMandatoryCall ? `<div style="font-size:11.5px;margin-top:4px;"><span class="tag" style="background:#f6e0db;color:#7a1f1f;">High-value — video call required</span></div>` : ''}
+      <div style="font-size:12.5px;margin-top:4px;display:flex;gap:10px;align-items:center;">
+        ${c.assignedAgentName
+          ? `👤 Assigned to <b>${escH(c.assignedAgentName)}</b>`
+          : `<button class="link" style="padding:5px 10px;font-size:11.5px;" onclick="claimCase('${c.id}')">Claim this case</button>`}
+        ${c.status === 'completed'
+          ? `<button class="secondary" style="padding:5px 10px;font-size:11.5px;" onclick="reopenCase('${c.id}')">Reopen case</button>`
+          : `<button class="link" style="padding:5px 10px;font-size:11.5px;background:#1f7a6c;" onclick="completeCase('${c.id}')">Mark complete</button>`}
+      </div>
+      <div class="form-row" style="margin-top:10px;">
+        <button class="link" onclick="window.open('/live.html?case=${encodeURIComponent(c.id)}','_blank')" title="Two-way video call with the customer: back camera, photos with location, recording">📹 Live video call</button>
+        <button class="link" style="background:#1f7a6c;" onclick="openScreenCheck('${c.id}')" title="Guided check: WhatsApp video call, customer taps Share screen, you record it on your laptop and upload it here">🖥️ Screen-share check${c.screenCheck ? ' ✓' : ''}</button>
+        <button class="secondary" onclick="openRecUpload('${c.id}')" title="Upload a WhatsApp video call (with screen share) that you recorded on your laptop">⬆ Upload call recording</button>
+        <select id="sendTo" title="Which number gets the WhatsApp link" onchange="sendToPref=this.value"><option value="primary" ${sendToPref==='primary'?'selected':''}>Send to: main number</option>${c.altNumber ? `<option value="alt" ${sendToPref==='alt'?'selected':''}>Send to: alternate number</option><option value="both" ${sendToPref==='both'?'selected':''}>Send to: both numbers</option>` : ''}</select>
+        <button onclick="sendIntake('${c.id}')">Send WhatsApp intake message</button>
+        ${isPivc ? '' : `<button class="secondary" onclick="requestHistory('${c.id}')" title="Ask the customer to search WhatsApp for accident / theft / police and send screenshots">Ask for WhatsApp search screenshots</button>`}
+        <button class="secondary" onclick="window.open('${callUrl}','_blank')">Open call (agent)</button>
+        <button class="link" onclick="navigator.clipboard.writeText('${joinUrl}');alert('${isAi ? 'AI call link copied — send it via WhatsApp. The customer can join any time.' : 'Verification link copied — send it via WhatsApp. Insured can choose self-verification or talk to an executive.'}')">Copy verification link</button>
+        <button class="link" onclick="copyCustomerMessage('${c.id}')" title="Customer name, reason for the call and the link, in Hindi and English">Copy message for customer</button>
+        ${isPivc ? '' : `<button class="secondary" onclick="window.open('/report.html?case=${c.id}','_blank')">Open formatted report</button>`}
+        <button class="secondary" onclick="getShareLink('${c.id}')">Get shareable link for company</button>
+      </div>
+    </div>
+
+    ${isAi ? aiStrip(c) : ''}
+    ${flowCard(c)}
+    ${isAi ? aiCard(c) : ''}
+    ${isPivc ? pivcCard(c) : ''}
+
+    <div class="card">
+      <b>Phone Verification (OTP via WhatsApp)</b>
+      <div class="form-row" style="margin-top:8px;">
+        <button onclick="sendPhoneOtp('${c.id}')">Send OTP to ${escH(c.whatsappNumber)}</button>
+        <input id="otpInput" placeholder="Enter 6-digit code" style="max-width:140px;">
+        <button class="link" onclick="verifyPhoneOtp('${c.id}')">Verify</button>
+      </div>
+      <div id="otpMsg" style="font-size:12px;margin-top:6px;"></div>
+    </div>
+
+    <div class="card">
+      <b>KYC Verification ${isPivc ? '(do this before the call)' : ''}</b>
+      <div class="hint">Driving Licence</div>
+      <div class="form-row">
+        <input id="dlNumber" placeholder="DL Number">
+        <input id="dlDob" type="date">
+        <button onclick="verifyDL('${c.id}')">Verify DL</button>
+      </div>
+      <div class="hint">Aadhaar (OTP-based)</div>
+      <div class="form-row">
+        <input id="aadhaarNumber" placeholder="Aadhaar Number">
+        <button onclick="generateAadhaarOtp('${c.id}')">Send Aadhaar OTP</button>
+      </div>
+      <div class="form-row">
+        <input id="aadhaarOtp" placeholder="OTP received">
+        <button class="link" onclick="verifyAadhaarOtp('${c.id}')">Verify Aadhaar</button>
+      </div>
+      <div id="kycMsg" style="font-size:12px;margin-top:6px;"></div>
+    </div>
+
+    <div class="card" id="glPanel" data-case="${c.id}">
+      <b>ID, vehicle &amp; credit checks</b>
+      <div class="hint">PAN, driving licence, RC, chassis, FASTag, e-challan, CIBIL, digital footprint. Each check is charged as per your plan and saved with this case.</div>
+      <div class="form-row"><select id="glApi" onchange="glForm()"><option value="">Loading…</option></select></div>
+      <div id="glFields"></div>
+      <div id="glMsg2" style="font-size:12px;margin-top:6px;"></div>
+      <pre id="glOut" style="display:none;background:#f6f6f6;padding:8px;font-size:11.5px;max-height:240px;overflow:auto;white-space:pre-wrap;"></pre>
+      <div class="hint" style="margin-top:8px;">Earlier checks on this case</div>
+      <div id="glHist" style="font-size:12px;"></div>
+    </div>
+
+    <div class="card">
+      <b>WhatsApp Evidence Vault (${c.evidence.length})</b>
+      <div id="evidenceList">
+        ${c.evidence.map(e => `
+          <div class="evidence-item">
+            <b>${escH(evName(e))}</b> <span style="color:#6b7280;">· ${escH(e.senderName || e.sender || EV_SOURCE[e.source] || 'Case')} · ${escH(new Date(e.receivedAt).toLocaleString('en-IN'))}</span>
+            ${e.fileUrl ? `<br><a href="${escH(e.fileUrl)}" target="_blank" rel="noopener">Open file</a>` : ''}
+            ${e.location && e.location.latitude != null ? `<br>📍 <a href="https://www.google.com/maps?q=${Number(e.location.latitude)},${Number(e.location.longitude)}" target="_blank" rel="noopener">${Number(e.location.latitude).toFixed(5)}, ${Number(e.location.longitude).toFixed(5)}</a>` : ''}
+            ${e.caption ? `<br>Caption: ${escH(e.caption)}` : ''}
+            ${evAnalysis(e)}
+            ${e.needsReview ? `<div style="color:#8a5416;background:#fbefd6;padding:4px 8px;border-radius:6px;margin-top:4px;">⚠️ ${escH(e.needsReview)}</div>` : ''}
+            <div style="font-size:11px;color:#999;margin-top:3px;">Document ID: ${escH(e.id)}${e.sha256 ? ' · SHA-256 ' + escH(String(e.sha256).slice(0, 12)) + '…' : ''}${e.movedFrom ? ' · moved here by ' + escH(e.movedBy || '') : ''}
+              · <a href="#" onclick="moveItem('${c.id}','${e.id}');return false;">Move to another case</a></div>
+          </div>`).join('') || '<div style="opacity:.6;font-size:12px;">No evidence received yet.</div>'}
+      </div>
+    </div>
+
+    <div class="card">
+      <b>Call Transcript (${c.transcripts.length} segments)</b>
+      ${c.transcripts.map(t => `<div class="evidence-item"><b>${escH(t.speaker)}</b> <span style="color:#888;font-size:11px;">${escH(langLabel(t.language, (c.aiCall && c.aiCall.language) || 'English'))}</span>: ${escH(t.english)}</div>`).join('') || '<div style="opacity:.6;font-size:12px;">No call yet.</div>'}
+    </div>
+
+    <div class="card">
+      <b>Chain of Custody</b>
+      ${c.custody.map(x => `<div class="custody-item">${new Date(x.timestamp).toLocaleString()} — ${escH(x.event)} (${escH(x.actor)})</div>`).join('')}
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <b>Written report (AI draft)</b>
+        <button onclick="generateReport('${c.id}')">${c.report ? 'Write again' : 'Write report with AI'}</button>
+      </div>
+      <div id="reportBox" style="margin-top:10px;">${c.report ? c.report.html : `<span style="opacity:.6;">No written report yet.${isAi ? ' The AI call report is ready — use “Open AI verification report” above.' : ''}</span>`}</div>
+    </div>
+  `;
+  glInit();
+  makeFoldable(c);
+}
+
+async function sendPhoneOtp(caseId){
+  const res = await fetch(API + `/api/kyc/phone-otp/send/${caseId}`, { method:'POST', headers: authHeaders() });
+  const data = await res.json();
+  document.getElementById('otpMsg').textContent = data.error || `OTP sent to ${data.sentTo}`;
+}
+async function verifyPhoneOtp(caseId){
+  const otp = document.getElementById('otpInput').value.trim();
+  const res = await fetch(API + `/api/kyc/phone-otp/verify/${caseId}`, {
+    method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ otp })
+  });
+  const data = await res.json();
+  document.getElementById('otpMsg').textContent = data.error || 'Phone number verified ✓';
+}
+
+// ---- Gridlines checks (PAN, DL, RC, chassis, FASTag, e-challan, CIBIL, digital footprint) ----
+let glChecks = null;
+async function glInit(){
+  const sel = document.getElementById('glApi'); if(!sel) return;
+  if(!glChecks){ try { glChecks = (await (await fetch(API + '/api/gridlines/catalog', { headers: authHeaders() })).json()).checks || []; } catch { glChecks = []; } }
+  sel.innerHTML = glChecks.length ? '<option value="">Choose a check…</option>' + glChecks.map(c => `<option value="${c.id}">${c.label}</option>`).join('') : '<option value="">No checks switched on yet</option>';
+  glHist();
+}
+function glForm(){
+  const c = glChecks.find(x => x.id === document.getElementById('glApi').value), box = document.getElementById('glFields');
+  if(!c){ box.innerHTML = ''; return; }
+  const attr = t => String(t||'').replace(/"/g,'&quot;');
+  box.innerHTML = c.inputs.map(i => `<div class="form-row"><input id="gli_${i.key}" placeholder="${attr(i.label)}${i.required?'':' (optional)'}" ${/date/i.test(i.key)?'type="date" title="'+attr(i.label)+'"':''}></div>${i.hint?`<div class="hint">${attr(i.hint)}</div>`:''}`).join('')
+    + (c.needsConsent ? '<label style="font-size:12.5px;display:block;margin:6px 0;"><input type="checkbox" id="gliConsent"> The person has given consent for this check</label>' : '')
+    + '<div class="form-row"><button onclick="glRun()">Run check</button></div>';
+}
+async function glRun(){
+  const panel = document.getElementById('glPanel'), id = document.getElementById('glApi').value, c = glChecks.find(x => x.id === id), m = document.getElementById('glMsg2'), out = document.getElementById('glOut');
+  const input = {}; c.inputs.forEach(i => { input[i.key] = document.getElementById('gli_' + i.key).value; });
+  m.style.color = '#555'; m.textContent = 'Checking…'; out.style.display = 'none';
+  const r = await fetch(API + '/api/gridlines/run/' + id, { method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ input, caseId: panel.dataset.case, consent: !!(document.getElementById('gliConsent')||{}).checked }) });
+  const d = await r.json().catch(() => ({}));
+  if(!r.ok){ m.style.color = '#b23a2c'; m.textContent = d.error || 'The check could not be completed.'; glHist(); return; }
+  m.style.color = '#1f7a6c'; m.textContent = '✓ Done — saved with this case.';
+  if(d.sessionId){ out.style.display = 'block'; out.innerHTML = glDglBox(d.sessionId, d.authorizationUrl); glHist(); return; }
+  out.style.display = 'block'; out.textContent = JSON.stringify(d.data, null, 2); glHist();
+}
+// DigiLocker: link for the person -> send on WhatsApp -> see what they shared
+function glDglBox(sid, url){
+  const e = t => String(t==null?'':t).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  return `<div style="font-family:system-ui;white-space:normal"><b>DigiLocker link ready.</b> Send it to the person; they log in to DigiLocker and choose what to share.<br><input readonly value="${e(url)}" style="width:100%;margin:6px 0" onclick="this.select()"><button onclick="glDglSend('${e(sid)}')">Send on WhatsApp</button> <button onclick="glDglStatus('${e(sid)}')">Check progress</button><div id="glDglOut" class="hint" style="margin-top:6px"></div></div>`;
+}
+async function glDglSend(sid){
+  const o = document.getElementById('glDglOut'), r = await fetch(API + '/api/gridlines/digilocker/' + sid + '/send', { method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: '{}' }), d = await r.json().catch(()=>({}));
+  o.textContent = r.ok ? '✓ Sent on WhatsApp.' : (d.error || 'Could not send.');
+}
+async function glDglStatus(sid){
+  const o = document.getElementById('glDglOut'), r = await fetch(API + '/api/gridlines/digilocker/' + sid, { headers: authHeaders() }), d = await r.json().catch(()=>({}));
+  if(!r.ok){ o.textContent = d.error || 'Not found'; return; }
+  const label = { link_created:'Waiting for the person to log in', granted:'Person allowed access', denied:'Person did not allow access', files_listed:'Documents received' }[d.status] || d.status;
+  const e = t => String(t==null?'':t).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  o.innerHTML = '<b>' + e(label) + '</b>' + (d.files.length ? '<ul>' + d.files.map(f => '<li>' + e(f.name) + (f.type ? ' (' + e(f.type) + ')' : '') + '</li>').join('') + '</ul>' : '')
+    + (d.status === 'granted' || d.filesError ? ' <button onclick="glDglFetch(\'' + e(sid) + '\')">Get document list</button>' : '');
+}
+async function glDglFetch(sid){
+  const r = await fetch(API + '/api/gridlines/digilocker/' + sid + '/fetch', { method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: '{}' });
+  if(!r.ok){ document.getElementById('glDglOut').textContent = (await r.json().catch(()=>({}))).error || 'Try again'; return; }
+  glDglStatus(sid);
+}
+async function glHist(){
+  const panel = document.getElementById('glPanel'), box = document.getElementById('glHist'); if(!panel||!box) return;
+  const d = await (await fetch(API + '/api/gridlines/transactions?caseId=' + panel.dataset.case, { headers: authHeaders() })).json().catch(() => ({}));
+  const esc2 = t => String(t==null?'':t).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  box.innerHTML = (d.transactions||[]).map(t => `<div>${esc2(new Date(t.at).toLocaleString('en-IN'))} — ${esc2(t.label)} (${esc2(Object.values(t.input||{}).join(' · '))}) — ${esc2(t.status)}${t.resultId?` — <a href="#" onclick="glView('${t.id}');return false;">view data</a>`:''}</div>`).join('') || 'None yet.';
+}
+async function glView(tid){
+  const r = await fetch(API + '/api/gridlines/transactions/' + tid + '/result', { headers: authHeaders() }), d = await r.json().catch(()=>({})), out = document.getElementById('glOut');
+  out.style.display = 'block'; out.textContent = r.ok ? JSON.stringify(d.data, null, 2) : (d.error || 'No data');
+}
+
+async function verifyDL(caseId){
+  const dlNumber = document.getElementById('dlNumber').value.trim();
+  const dateOfBirth = document.getElementById('dlDob').value;
+  const res = await fetch(API + `/api/kyc/dl-verify/${caseId}`, {
+    method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ dlNumber, dateOfBirth })
+  });
+  const data = await res.json();
+  document.getElementById('kycMsg').textContent = data.error ? data.error : 'DL verified — saved to evidence vault.';
+  if(!data.error) openCase(caseId);
+}
+
+let lastAadhaarRef = null;
+async function generateAadhaarOtp(caseId){
+  const aadhaarNumber = document.getElementById('aadhaarNumber').value.trim();
+  const res = await fetch(API + `/api/kyc/aadhaar-otp/generate/${caseId}`, {
+    method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ aadhaarNumber })
+  });
+  const data = await res.json();
+  if(data.error){ document.getElementById('kycMsg').textContent = data.error; return; }
+  lastAadhaarRef = data.data?.reference_id || data.reference_id;
+  document.getElementById('kycMsg').textContent = 'OTP sent to Aadhaar-linked mobile number.';
+}
+async function verifyAadhaarOtp(caseId){
+  const otp = document.getElementById('aadhaarOtp').value.trim();
+  const res = await fetch(API + `/api/kyc/aadhaar-otp/verify/${caseId}`, {
+    method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ referenceId: lastAadhaarRef, otp })
+  });
+  const data = await res.json();
+  document.getElementById('kycMsg').textContent = data.error ? data.error : 'Aadhaar verified — saved to evidence vault.';
+  if(!data.error) openCase(caseId);
+}
+
+async function getShareLink(caseId){
+  const res = await fetch(API + `/api/cases/${caseId}/share-link`, { method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({}) });
+  const data = await res.json();
+  if(data.error){ alert(data.error); return; }
+  const url = `${location.origin}/shared-report.html?token=${data.token}`;
+  navigator.clipboard.writeText(url);
+  alert('Shareable link copied!\n\nAnyone with this link can view the report and evidence — no login needed. Send it to the company.\n\n' + url);
+}
+
+async function completeCase(caseId){
+  await fetch(API + '/api/cases/' + caseId, {
+    method:'PATCH', headers: authHeaders({'Content-Type':'application/json'}),
+    body: JSON.stringify({ status: 'completed', completedAt: new Date().toISOString(), actor: user.email })
+  });
+  openCase(caseId); loadCases();
+}
+async function reopenCase(caseId){
+  await fetch(API + '/api/cases/' + caseId, {
+    method:'PATCH', headers: authHeaders({'Content-Type':'application/json'}),
+    body: JSON.stringify({ status: 'in_progress', completedAt: null, actor: user.email })
+  });
+  openCase(caseId); loadCases();
+}
+
+async function claimCase(caseId){
+  await fetch(API + '/api/cases/' + caseId, {
+    method:'PATCH', headers: authHeaders({'Content-Type':'application/json'}),
+    body: JSON.stringify({ assignedAgentName: user.role === 'agent' ? user.email.split('@')[0] : user.vendorName, assignedAgentId: user.id, actor: user.email })
+  });
+  openCase(caseId);
+  loadCases();
+}
+
+let sendToPref = 'primary';
+const sendToVal = () => { const el = document.getElementById('sendTo'); return el ? el.value : (sendToPref || 'primary'); };
+async function editNumbers(id){
+  const c = (allCases || []).find(x => x.id === id) || {};
+  const main = prompt('WhatsApp number of the customer (10 digits, or with country code):', c.whatsappNumber || '');
+  if (main === null) return;
+  const alt = prompt('Alternate number (optional, leave blank for none):', c.altNumber || '');
+  if (alt === null) return;
+  const r = await fetch(API + '/api/cases/' + id, { method:'PATCH', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ whatsappNumber: main, altNumber: alt }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.error) { alert(d.error || 'Could not save.'); return; }
+  await loadCases(); openCase(id);
+}
+async function sendIntake(caseId){
+  const r = await fetch(API + `/webhooks/whatsapp/send-intake/${caseId}`, { method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ to: sendToVal() }) });
+  const data = await r.json();
+  if(data.error) alert('Failed: ' + data.error);
+  else alert('Intake template sent.');
+}
+
+async function requestHistory(caseId){
+  if(!confirm('Send the customer a WhatsApp message asking them to search their chats for accident / theft / police and send screenshots of the results?')) return;
+  const r = await fetch(API + `/webhooks/whatsapp/request-history/${caseId}`, { method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: '{}' });
+  const data = await r.json();
+  alert(data.error ? 'Not sent: ' + data.error : 'Request sent. Screenshots the customer sends will be read by AI and shown in the report under "WhatsApp history check".');
+}
+
+async function generateReport(caseId){
+  document.getElementById('reportBox').innerHTML = 'Generating…';
+  const res = await fetch(API + `/api/cases/${caseId}/generate-report`, { method:'POST', headers: authHeaders() });
+  const data = await res.json();
+  if(data.error){ document.getElementById('reportBox').innerHTML = 'Error: ' + data.error; return; }
+  document.getElementById('reportBox').innerHTML = data.html;
+}
+
+document.getElementById('vendorLabel').textContent = user ? user.vendorName + (user.role !== 'vendor_admin' ? ' · ' + ({agent:'Agent',viewer:'Viewer',insurer:'Insurer'}[user.role] || 'User') + ': ' + user.email : ' · Admin: ' + user.email) : '';
+if (user && !['agent', 'viewer', 'insurer'].includes(user.role)) { document.getElementById('navTeam').style.display = 'block'; document.getElementById('navSettings').style.display = 'block'; }
+
+// ---------- Workspace: only the services this firm has bought ----------
+let myServices = [], ws = 'all';
+const WS_COLOR = { pivc_life: '#1f6f63', pivc_term: '#2b3a8c', pivc_health: '#0f6e8c', motor_claim: '#8a4b12', health_claim: '#9b2c4a', bgv_employee: '#4b3b8f', all: '#10151f' };
+const svcInfo = k => myServices.find(x => x.key === k);
+loadNtf();
+async function loadWorkspace(){
+  try {
+    const r = await fetch(API + '/api/auth/me', { headers: authHeaders() });
+    if (r.status === 401) { logout(); return; }
+    myServices = (await r.json()).services || [];
+  } catch { myServices = []; }
+  let saved = null; try { saved = localStorage.getItem('praman_ws'); } catch {}
+  ws = myServices.length === 1 ? myServices[0].key : (saved === 'all' || svcInfo(saved) ? saved : (myServices[0] ? myServices[0].key : 'all'));
+  const sw = document.getElementById('wsSwitch');
+  sw.innerHTML = myServices.length > 1
+    ? myServices.map(x => `<button class="ws-btn" data-ws="${escH(x.key)}" onclick="setWorkspace('${escH(x.key)}')"><span>${escH(x.icon)}</span>${escH(x.short)}</button>`).join('') +
+      `<button class="ws-btn" data-ws="all" onclick="setWorkspace('all')"><span>🗂️</span>All services</button>`
+    : '';
+  document.getElementById('serviceSelect').innerHTML = myServices.map(x => `<option value="${escH(x.key)}">${escH(x.icon + ' ' + x.label)}</option>`).join('');
+  setWorkspace(ws);
+}
+function setWorkspace(key){
+  ws = key; try { localStorage.setItem('praman_ws', key); } catch {}
+  document.querySelectorAll('.ws-btn').forEach(b => b.classList.toggle('active', b.dataset.ws === key));
+  const none = !myServices.length;
+  document.getElementById('noPlanBox').style.display = none ? 'block' : 'none';
+  document.getElementById('newCaseCard').style.display = none ? 'none' : 'block';
+  document.getElementById('bulkTitle').parentElement.style.display = none ? 'none' : 'block';
+  const head = document.getElementById('wsHead');
+  const x = svcInfo(key);
+  if (x) {
+    head.style.display = 'flex'; head.style.setProperty('--ws', WS_COLOR[key] || '#10151f');
+    head.innerHTML = `<div class="ic">${escH(x.icon)}</div><div><h2>${escH(x.label)}</h2><p>${escH(x.about)}</p></div>${x.price != null && !isTeamUser ? `<div class="price">Your rate: ₹${escH(x.price)} / case</div>` : ''}`;
+    document.title = `${x.short} — Praman`;
+  } else if (!none) {
+    head.style.display = 'flex'; head.style.setProperty('--ws', WS_COLOR.all);
+    head.innerHTML = `<div class="ic">🗂️</div><div><h2>All services</h2><p>${escH(myServices.map(s => s.label).join(' · '))}</p></div>`;
+    document.title = 'Praman — Dashboard';
+  } else head.style.display = 'none';
+  document.getElementById('serviceSelect').style.display = key === 'all' && myServices.length > 1 ? '' : 'none';
+  applyFormFor(key === 'all' ? document.getElementById('serviceSelect').value : key);
+  renderCaseList();
+}
+// Form fields and help text for one service.
+function applyFormFor(key){
+  const x = svcInfo(key);
+  document.body.dataset.svc = x ? key : 'all';
+  document.getElementById('newCaseTitle').textContent = x ? `New case — ${x.label}` : 'New case';
+  document.getElementById('claimNo').placeholder = x ? x.numberLabel : 'Claim / Policy No.';
+  document.getElementById('policyValue').placeholder = x && x.caseType === 'claim_investigation' ? 'Claim amount (₹, optional)' : 'Sum assured / policy value (₹, optional)';
+  document.getElementById('bulkTitle').textContent = x ? `Bulk upload — ${x.short} cases (Excel/CSV)` : 'Bulk upload cases (Excel/CSV)';
+  const motor = x && x.key === 'motor_claim';
+  if (x && ws !== 'all' && (x.key === 'health_claim' || x.key === 'bgv_employee')) {
+    document.getElementById('bulkCols').innerHTML = (x.key === 'health_claim'
+      ? 'Columns: <code>claimNo</code>, <code>insuredName</code>, <code>whatsappNumber</code>, and for a better report <code>policyStartDate</code>, <code>hospitalName</code>, <code>admissionDate</code>, <code>dischargeDate</code>, <code>diagnosis</code>, <code>claimAmount</code>.'
+      : 'Columns: <code>claimNo</code> (case or employee no.), <code>insuredName</code> (candidate), <code>whatsappNumber</code>, and <code>clientName</code>, <code>position</code>, <code>employeeId</code>, <code>city</code>.') + ' Every row is created as ' + escH(x.label) + '.' + EXTRA_COLS;
+    return;
+  }
+  document.getElementById('bulkCols').innerHTML = ws === 'all'
+    ? 'Columns: <code>claimNo</code> (or <code>policyNo</code>), <code>insuredName</code>, <code>whatsappNumber</code>, <code>service</code> (' + myServices.map(s => '<code>' + escH(s.key) + '</code>').join(', ') + '), <code>vehicleNo</code> and <code>district</code> for motor claims, <code>verificationMode</code> (optional: full_automation or executive). Column names are case-insensitive.'
+    : motor
+      ? 'Columns: <code>claimNo</code>, <code>insuredName</code>, <code>whatsappNumber</code>, <code>vehicleNo</code>, <code>district</code>, <code>verificationMode</code> (optional: full_automation or executive — overrides the choice below). Column names are case-insensitive.'
+      : 'Columns: <code>policyNo</code>, <code>insuredName</code>, <code>whatsappNumber</code>, <code>policyValue</code> (optional), <code>verificationMode</code> (optional: full_automation or executive — overrides the choice below). Column names are case-insensitive. Every row is created as ' + escH(x ? x.label : '') + '.';
+  document.getElementById('bulkCols').innerHTML += EXTRA_COLS;
+}
+
+// Extra details that came from the Excel upload (insurer, city, claim amount, hospital, ...).
+const DETAIL_LABELS = { mobile: 'Mobile', email: 'Email', dob: 'DOB', gender: 'Gender', address: 'Address', city: 'City', state: 'State', pincode: 'Pincode',
+  insurerName: 'Insurer', verificationType: 'Verification type', productName: 'Plan', policyStartDate: 'Policy start', premium: 'Premium', nomineeName: 'Nominee',
+  claimType: 'Claim type', claimAmount: 'Claim amount', incidentDate: 'Incident date', incidentPlace: 'Incident place', hospitalName: 'Hospital', admissionDate: 'Admitted',
+  dischargeDate: 'Discharged', diagnosis: 'Diagnosis', vehicleMake: 'Vehicle', branch: 'Branch', agentName: 'Agent', clientName: 'Client', position: 'Position', employeeId: 'Employee ID', policyEndDate: 'Policy end', annualIncome: 'Yearly income', premiumFrequency: 'Premium frequency', garageName: 'Garage', employer1Name: 'Latest employer', employer1From: 'Latest job from', employer1To: 'Latest job to', employer2Name: 'Previous employer', employer2From: 'Previous job from', employer2To: 'Previous job to', passingYear: 'Passing year', remarks: 'Remarks' };
+function caseDetailsHtml(c) {
+  const d = c.details || {};
+  const rows = Object.keys(DETAIL_LABELS).filter(k => d[k]);
+  if (!rows.length) return '';
+  return `<details style="margin-top:6px;font-size:12.5px;"><summary style="cursor:pointer;color:#2b3a8c;">Case details from upload (${rows.length})</summary>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 16px;margin-top:6px;">${rows.map(k => `<div><span style="color:#888;">${DETAIL_LABELS[k]}:</span> ${escH(d[k])}</div>`).join('')}</div></details>`;
+}
+const EXTRA_COLS = ' Optional extra columns: <code>mobile</code>, <code>email</code>, <code>city</code>, <code>state</code>, <code>pincode</code>, <code>address</code>, <code>dob</code>, <code>gender</code>, <code>insurerName</code>, <code>verificationType</code>, <code>productName</code>, <code>sumInsured</code>, <code>claimType</code>, <code>claimAmount</code>, <code>incidentDate</code>, <code>hospitalName</code>, <code>admissionDate</code>, <code>dischargeDate</code>, <code>diagnosis</code>, <code>vehicleMake</code>, <code>branch</code>, <code>agentName</code>, <code>policyEndDate</code>, <code>annualIncome</code>, <code>premiumFrequency</code>, <code>garageName</code>, <code>employer1Name/From/To</code>, <code>employer2Name/From/To</code>, <code>passingYear</code>, <code>remarks</code>.';
+
+async function copyCustomerMessage(caseId) {
+  const r = await fetch(API + `/api/cases/${caseId}/customer-message`, { headers: authHeaders() });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) return alert(d.error || 'Could not make the message');
+  try { await navigator.clipboard.writeText(d.message); alert('Message copied. Paste it in WhatsApp to the customer.'); }
+  catch { prompt('Copy this message:', d.message); }
+}
+loadWorkspace().then(loadCases);
+</script>
+<dialog id="ssDlg" style="border:none;border-radius:12px;padding:18px;max-width:560px;width:calc(100% - 32px);">
+  <b style="font-size:15px;">🖥️ Screen-share check</b>
+  <div id="ssInfo" style="font-size:12.5px;color:#555;margin:4px 0 10px;"></div>
+  <div style="font-size:12.5px;line-height:1.55;">
+    <b>1. Call the customer</b>
+    <div class="form-row" style="margin:6px 0;"><button class="link" id="ssWa" style="background:#25a35a;">Open WhatsApp chat</button><button class="secondary" onclick="window.open('https://meet.google.com/new','_blank')">New Google Meet</button><button class="secondary" onclick="ssCopyInvite()">Copy invite message</button></div>
+    <div style="color:#666;">Start the <b>screen recording on your laptop first</b> (OBS: MP4, 720p), then place the video call. Ask the customer to tap <b>Share screen</b>.</div>
+    <details class="help"><summary>ℹ️ Step by step (WhatsApp video call with screen share)</summary>
+      <ol style="margin:6px 0 0 18px;padding:0;">
+        <li>Laptop: open <b>WhatsApp Desktop</b> (your own number) and <b>OBS</b>. In OBS add "Display Capture" and set Settings → Output → Recording Format = <b>mp4</b>.</li>
+        <li>Press <b>Start Recording</b> in OBS, then video-call the customer on WhatsApp.</li>
+        <li>Say the consent line below and wait for a clear "yes".</li>
+        <li>Tell the customer: tap the <b>screen-share icon</b> (the phone/arrow icon at the bottom of the call) and then <b>Start now</b>.</li>
+        <li>Ask them to open each item below one by one; mark Shown / Refused here.</li>
+        <li>End the call, press <b>Stop Recording</b> in OBS, and upload the file in step 4.</li>
+      </ol>
+      <div style="margin-top:6px;">On Android and iPhone the WhatsApp app itself can share the screen. A phone browser cannot, so do not send the customer a web link for this.</div>
+    </details>
+    <b style="display:block;margin-top:10px;">2. Say this on the call (it is recorded)</b>
+    <div id="ssScript" style="background:#f4f6f8;border-radius:8px;padding:8px 10px;margin:6px 0;"></div>
+    <b style="display:block;margin-top:10px;">3. Ask the customer to show</b>
+    <div id="ssItems" style="margin:6px 0;"></div>
+    <b style="display:block;margin-top:10px;">4. Stop the recording and upload it</b>
+    <div class="form-row" style="margin:6px 0;"><select id="ssType"><option value="whatsapp_video">WhatsApp video call</option><option value="google_meet">Google Meet</option><option value="other">Other</option></select><input id="ssDur" type="number" min="0" placeholder="Duration (minutes)"></div>
+    <textarea id="ssNotes" rows="3" placeholder="Anything else you noticed (dates, names, mismatches)…" style="width:100%;padding:8px 10px;border:1px solid #dde1e6;border-radius:6px;font-family:inherit;font-size:13px;box-sizing:border-box;"></textarea>
+    <input id="ssFile" type="file" accept="video/mp4,video/webm,video/quicktime,audio/*,.mp4,.webm,.mov,.m4a,.mp3" style="margin:8px 0;width:100%;">
+    <label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0 10px;"><input type="checkbox" id="ssConsent" style="flex:none;min-width:0;margin-top:2px;"> The customer agreed on the call to the recording and to share their screen.</label>
+  </div>
+  <div id="ssProg" style="font-size:12.5px;color:#555;min-height:18px;"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;"><button class="secondary" onclick="document.getElementById('ssDlg').close()">Cancel</button><button id="ssGo" onclick="uploadScreenCheck()">Save to case</button></div>
+</dialog>
+<script>
+const SS_ITEMS_POLICY = [
+  ['agent_chats', 'WhatsApp chats with the agent / sales person who sold the policy'],
+  ['payment_proof', 'First premium payment receipt or bank / UPI message'],
+  ['policy_docs', 'Policy document, proposal form copy or welcome email'],
+  ['id_originals', 'Aadhaar and PAN on the phone (or the physical cards shown to the camera)'],
+  ['health_records', 'Medical or test reports mentioned in the health answers'],
+  ['promises', 'Any message promising guaranteed returns, bonus or cash payment']
+];
+const SS_ITEMS_CLAIM = [
+  ['whatsapp_chats', 'WhatsApp chats with the garage, surveyor or other party (search: accident, FIR, police)'],
+  ['fir', 'Police complaint / FIR / receipt'],
+  ['photos', 'Accident photos and videos in the gallery (date and place visible)'],
+  ['calls', 'Call log around the time of the incident'],
+  ['vehicle_docs', 'RC, driving licence and policy on the phone'],
+  ['bills', 'Repair estimate, bills or messages about the claim']
+];
+let ssCase = null;
+function openScreenCheck(caseId) {
+  ssCase = allCases.find(x => x.id === caseId) || { id: caseId };
+  const name = ssCase.insuredName || 'the customer';
+  document.getElementById('ssInfo').textContent = `${ssCase.caseRef || ''} · ${name}${ssCase.whatsappNumber ? ' · ' + ssCase.whatsappNumber : ''}`;
+  document.getElementById('ssScript').textContent = `"This is ${user.vendorName || 'our team'} calling about ${ssCase.caseType === 'policy_verification' ? 'your policy' : 'claim'} ${ssCase.claimNo || ''}. This call is being recorded for ${ssCase.caseType === 'policy_verification' ? 'policy verification' : 'claim verification'}. Do you agree to the recording and to showing me a few things on your phone screen?"  (wait for a clear "yes")`;
+  document.getElementById('ssItems').innerHTML = (ssCase.caseType === 'policy_verification' ? SS_ITEMS_POLICY : SS_ITEMS_CLAIM).map(([k, l]) => `<div style="display:flex;gap:8px;align-items:center;margin:4px 0;"><select data-ss="${k}" style="flex:none;width:130px;"><option value="shown">Shown</option><option value="refused">Refused</option><option value="na" selected>Not applicable</option></select><span>${l}</span></div>`).join('');
+  ['ssDur', 'ssNotes', 'ssFile'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('ssConsent').checked = false; document.getElementById('ssProg').textContent = ''; document.getElementById('ssGo').disabled = false;
+  document.getElementById('ssWa').onclick = () => {
+    const n = String(ssCase.whatsappNumber || '').replace(/\D/g, '');
+    if (!n) return alert('This case has no WhatsApp number.');
+    window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(ssInvite()), '_blank');
+  };
+  document.getElementById('ssDlg').showModal();
+}
+function ssInvite() {
+  return `Hello ${ssCase.insuredName || ''}, this is ${user.vendorName || 'our team'} regarding your ${ssCase.caseType === 'policy_verification' ? 'policy' : 'claim'} ${ssCase.claimNo || ''}. We need a short WhatsApp video call (about 10 minutes). During the call, tap "Share screen" so we can see a few documents and chats on your phone. The call will be recorded with your permission. Please keep your phone charged and be ready. Thank you.`;
+}
+function ssCopyInvite() { navigator.clipboard.writeText(ssInvite()); document.getElementById('ssProg').textContent = 'Invite message copied. Paste it in WhatsApp.'; }
+function uploadScreenCheck() {
+  const f = document.getElementById('ssFile').files[0], prog = document.getElementById('ssProg');
+  if (!f) { prog.textContent = 'Choose the recording file.'; return; }
+  if (!document.getElementById('ssConsent').checked) { prog.textContent = 'Tick the consent box (the customer must agree to the recording).'; return; }
+  if (/\.(mkv|flv)$/i.test(f.name)) { prog.textContent = 'MKV/FLV do not play in browsers. In OBS: File → Remux Recordings → MP4, then upload the MP4.'; return; }
+  const items = [...document.querySelectorAll('[data-ss]')].map(s => ({ key: s.dataset.ss, status: s.value }));
+  const fd = new FormData();
+  fd.append('callType', document.getElementById('ssType').value); fd.append('durationMin', document.getElementById('ssDur').value || '');
+  fd.append('screenShared', '1'); fd.append('consent', '1'); fd.append('notes', document.getElementById('ssNotes').value);
+  fd.append('checklist', JSON.stringify(items)); fd.append('recording', f, f.name);
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', API + '/api/live/case/' + encodeURIComponent(ssCase.id) + '/external-recording');
+  xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+  xhr.upload.onprogress = e => { if (e.lengthComputable) prog.textContent = `Uploading… ${Math.round(e.loaded / e.total * 100)}% (${(e.total / 1048576).toFixed(0)} MB) — keep this page open`; };
+  xhr.onload = () => {
+    let d = {}; try { d = JSON.parse(xhr.responseText); } catch {}
+    if (xhr.status === 200 && d.ok) { prog.textContent = '✓ Saved to the case and added to the report.'; setTimeout(() => { document.getElementById('ssDlg').close(); loadCases && loadCases(); openCase(ssCase.id); }, 1200); }
+    else { prog.textContent = 'Not saved: ' + (d.error || ('error ' + xhr.status)); document.getElementById('ssGo').disabled = false; }
+  };
+  xhr.onerror = () => { prog.textContent = 'Upload failed — check the internet connection and try again.'; document.getElementById('ssGo').disabled = false; };
+  document.getElementById('ssGo').disabled = true; xhr.send(fd);
+}
+</script>
+<dialog id="recDlg" style="border:none;border-radius:12px;padding:18px;max-width:460px;width:calc(100% - 32px);">
+  <b style="font-size:15px;">Upload a call recording</b>
+  <p style="font-size:12.5px;color:#555;line-height:1.5;margin:6px 0 10px;">For a WhatsApp video call where the customer shared their screen. Record it on your laptop with WhatsApp Desktop + OBS (Recording Format: MP4, 720p), then upload it here. It is saved to the case and linked in the report.</p>
+  <div class="form-row"><select id="recType"><option value="whatsapp_video">WhatsApp video call</option><option value="whatsapp_audio">WhatsApp voice call</option><option value="phone">Phone call</option><option value="other">Other</option></select>
+  <input id="recAt" type="datetime-local" title="When the call happened"></div>
+  <div class="form-row"><input id="recDur" type="number" min="0" placeholder="Duration (minutes)"><label style="font-size:12.5px;display:flex;gap:6px;align-items:center;flex:1;"><input type="checkbox" id="recScreen" checked style="flex:none;min-width:0;"> Customer shared screen</label></div>
+  <textarea id="recNotes" rows="4" placeholder="What did you see? e.g. chat with 'Pappu Garage' dated 25/09 about the bumper; FIR photo on phone; …" style="width:100%;padding:8px 10px;border:1px solid #dde1e6;border-radius:6px;font-family:inherit;font-size:13px;box-sizing:border-box;"></textarea>
+  <input id="recFile" type="file" accept="video/mp4,video/webm,video/quicktime,audio/*,.mp4,.webm,.mov,.m4a,.mp3" style="margin:8px 0;width:100%;">
+  <label style="font-size:12.5px;display:flex;gap:8px;align-items:flex-start;margin:4px 0 10px;"><input type="checkbox" id="recConsent" style="flex:none;min-width:0;margin-top:2px;"> The customer agreed on the call that it is being recorded and to share their screen.</label>
+  <div id="recProg" style="font-size:12.5px;color:#555;min-height:18px;"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;"><button class="secondary" onclick="document.getElementById('recDlg').close()">Cancel</button><button id="recGo" onclick="uploadRec()">Upload</button></div>
+</dialog>
+<script>
+let recCaseId = null;
+function openRecUpload(caseId){
+  recCaseId = caseId;
+  const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  document.getElementById('recAt').value = d.toISOString().slice(0, 16);
+  ['recDur','recNotes','recFile'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('recConsent').checked = false;
+  document.getElementById('recProg').textContent = '';
+  document.getElementById('recGo').disabled = false;
+  document.getElementById('recDlg').showModal();
+}
+function uploadRec(){
+  const f = document.getElementById('recFile').files[0];
+  const prog = document.getElementById('recProg');
+  if (!f) { prog.textContent = 'Choose the recording file.'; return; }
+  if (!document.getElementById('recConsent').checked) { prog.textContent = 'Tick the consent box (the customer must agree to the recording).'; return; }
+  if (/\.(mkv|flv)$/i.test(f.name)) { prog.textContent = 'MKV/FLV do not play in browsers. In OBS: File → Remux Recordings → MP4, then upload the MP4.'; return; }
+  const fd = new FormData();
+  fd.append('callType', document.getElementById('recType').value);
+  const at = document.getElementById('recAt').value; if (at) fd.append('callAt', new Date(at).toISOString());
+  fd.append('durationMin', document.getElementById('recDur').value || '');
+  fd.append('screenShared', document.getElementById('recScreen').checked ? '1' : '0');
+  fd.append('notes', document.getElementById('recNotes').value);
+  fd.append('consent', '1');
+  fd.append('recording', f, f.name);
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', API + '/api/live/case/' + encodeURIComponent(recCaseId) + '/external-recording');
+  xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+  xhr.upload.onprogress = e => { if (e.lengthComputable) prog.textContent = `Uploading… ${Math.round(e.loaded / e.total * 100)}% (${(e.total / 1048576).toFixed(0)} MB) — keep this page open`; };
+  xhr.onload = () => {
+    let d = {}; try { d = JSON.parse(xhr.responseText); } catch {}
+    if (xhr.status === 200 && d.ok) { prog.textContent = '✓ Saved to the case. It appears in the report under Call recordings.'; setTimeout(() => { document.getElementById('recDlg').close(); openCase(recCaseId); }, 1200); }
+    else { prog.textContent = 'Not saved: ' + (d.error || ('error ' + xhr.status)); document.getElementById('recGo').disabled = false; }
+  };
+  xhr.onerror = () => { prog.textContent = 'Upload failed — check the internet connection and try again.'; document.getElementById('recGo').disabled = false; };
+  document.getElementById('recGo').disabled = true;
+  xhr.send(fd);
+}
+</script>
+</body>
+</html>
