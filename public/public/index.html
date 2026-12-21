@@ -513,8 +513,8 @@ function renderCaseList(){
 
 // ---------- case list in the main area: status chips, date / date range, search ----------
 let dRange = 'any', dFrom = '', dTo = '', dField = 'createdAt';
-try { const sv = JSON.parse(localStorage.getItem('praman_listf') || '{}'); dRange = sv.r || 'any'; dFrom = sv.f || ''; dTo = sv.t || ''; dField = sv.by || 'createdAt'; } catch {}
-function saveListPrefs(){ try { localStorage.setItem('praman_listf', JSON.stringify({ r: dRange, f: dFrom, t: dTo, by: dField })); } catch {} }
+try { localStorage.removeItem('praman_listf'); const sv = JSON.parse(sessionStorage.getItem('praman_listf') || '{}'); dRange = sv.r || 'any'; dFrom = sv.f || ''; dTo = sv.t || ''; dField = sv.by || 'createdAt'; } catch {}
+function saveListPrefs(){ try { sessionStorage.setItem('praman_listf', JSON.stringify({ r: dRange, f: dFrom, t: dTo, by: dField })); } catch {} }
 function rangeBounds(){
   const d0 = new Date(); d0.setHours(0, 0, 0, 0);
   const day = 864e5, t = d0.getTime();
@@ -535,7 +535,7 @@ function rangeBounds(){
 }
 function dateOk(c){
   const b = rangeBounds(); if (!b) return true;
-  const v = c[dField]; if (!v) return false;
+  const v = c[dField] || c.createdAt; if (!v) return true;
   const t = new Date(v).getTime();
   return t >= b[0] && t < b[1];
 }
@@ -589,9 +589,17 @@ function renderCaseTable(list){
       <td style="white-space:nowrap;">${when ? escH(new Date(when).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })) : '—'}</td>
     </tr>`;
   }).join('');
-  document.getElementById('ctBody').innerHTML = list.length ? `<div style="overflow-x:auto;"><table class="ct-table"><thead><tr><th>Case</th><th>Customer</th><th class="ct-hide-m">Service</th><th>Status</th><th class="ct-hide-m">Handled by</th><th>${dField === 'completedAt' ? 'Completed' : 'Created'}</th></tr></thead><tbody>${rows}</tbody></table></div>
+  const hidden = (allCases || []).length - list.length;
+  const hiddenNote = hidden > 0 && !document.getElementById('caseSearch').value && (dRange !== 'any' || (ws !== 'all' && !flowFilter) || (flowFilter && flowFilter !== 'all'))
+    ? `<div style="font-size:12.5px;background:#fff7e6;border:1px solid #f0d49a;border-radius:8px;padding:8px 10px;margin:6px 0;">${hidden} more case${hidden > 1 ? 's are' : ' is'} hidden by a filter. <a href="#" onclick="showAllCases();return false;" style="font-weight:700;">Show all cases</a></div>` : '';
+  document.getElementById('ctBody').innerHTML = hiddenNote + (list.length ? `<div style="overflow-x:auto;"><table class="ct-table"><thead><tr><th>Case</th><th>Customer</th><th class="ct-hide-m">Service</th><th>Status</th><th class="ct-hide-m">Handled by</th><th>${dField === 'completedAt' ? 'Completed' : 'Created'}</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${list.length > listLimit ? `<div class="ct-more">Showing ${listLimit} of ${list.length}. <a href="#" onclick="listLimit+=100;renderCaseTable(lastList);return false;">Show more</a></div>` : ''}`
-    : `<div style="font-size:13px;color:#6b7280;padding:14px 0;">No case matches.${dRange !== 'any' ? ' <a href="#" onclick="setRange(\'any\');return false;">Show any date</a>' : ''}${flowFilter && flowFilter !== 'all' ? ' · <a href="#" onclick="setFlowFilter(\'all\');return false;">Show all cases</a>' : ''}</div>`;
+    : `<div style="font-size:13px;color:#6b7280;padding:14px 0;">No case matches.${dRange !== 'any' ? ' <a href="#" onclick="setRange(\'any\');return false;">Show any date</a>' : ''}${flowFilter && flowFilter !== 'all' ? ' · <a href="#" onclick="setFlowFilter(\'all\');return false;">Show all cases</a>' : ''}</div>`);
+}
+function showAllCases(){
+  dRange = 'any'; saveListPrefs(); flowFilter = null;
+  if (myServices.length > 1) setWorkspace('all');
+  renderStrip(); renderListBar(); showCaseList();
 }
 function showCaseList(){
   listShown = true; currentCaseId = null; listLimit = 50;
@@ -1277,8 +1285,8 @@ async function loadWorkspace(){
     if (r.status === 401) { logout(); return; }
     myServices = (await r.json()).services || [];
   } catch { myServices = []; }
-  let saved = null; try { saved = localStorage.getItem('praman_ws'); } catch {}
-  ws = myServices.length === 1 ? myServices[0].key : (saved === 'all' || svcInfo(saved) ? saved : (myServices[0] ? myServices[0].key : 'all'));
+  let saved = null; try { saved = sessionStorage.getItem('praman_ws'); localStorage.removeItem('praman_ws'); } catch {}
+  ws = myServices.length === 1 ? myServices[0].key : (saved === 'all' || svcInfo(saved) ? saved : 'all');
   const sw = document.getElementById('wsSwitch');
   sw.innerHTML = myServices.length > 1
     ? myServices.map(x => `<button class="ws-btn" data-ws="${escH(x.key)}" onclick="setWorkspace('${escH(x.key)}')"><span>${escH(x.icon)}</span>${escH(x.short)}</button>`).join('') +
@@ -1288,7 +1296,7 @@ async function loadWorkspace(){
   setWorkspace(ws);
 }
 function setWorkspace(key){
-  ws = key; try { localStorage.setItem('praman_ws', key); } catch {}
+  ws = key; try { sessionStorage.setItem('praman_ws', key); } catch {}
   document.querySelectorAll('.ws-btn').forEach(b => b.classList.toggle('active', b.dataset.ws === key));
   const none = !myServices.length;
   document.getElementById('noPlanBox').style.display = none ? 'block' : 'none';
